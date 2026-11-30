@@ -24,7 +24,8 @@ export default function BottomNav() {
       {NAV.map(n => {
         const active = page === n.id || (n.id === 'earn' && ['jobs','affiliate','tasks','earnings'].includes(page))
           || (n.id === 'learn' && ['learning','my_learning','skill','store'].includes(page))
-          || (n.id === 'tools' && ['chatbot'].includes(page))
+          || (n.id === 'tools' && ['chatbot','chatbot_builder'].includes(page))
+          || (n.id === 'account' && ['my_bots'].includes(page))
         return (
           <button
             key={n.id}
