@@ -1,11 +1,14 @@
 import './globals.css'
 import { AppProvider } from '../lib/context'
+import PWAInstallPrompt from '../components/PWAInstallPrompt'
 
 export const metadata = {
   title: 'Digital Growth Studio',
   description: 'Build. Grow. Earn.',
   manifest: '/manifest.json',
   themeColor: '#2563eb',
+  appleWebApp: { capable: true, statusBarStyle: 'black-translucent', title: 'DGS' },
+  icons: { icon: '/icon.svg', apple: '/icon.svg' },
 }
 
 export default function RootLayout({ children }) {
@@ -22,6 +25,7 @@ export default function RootLayout({ children }) {
       <body>
         <AppProvider>
           {children}
+          <PWAInstallPrompt />
         </AppProvider>
       </body>
     </html>
