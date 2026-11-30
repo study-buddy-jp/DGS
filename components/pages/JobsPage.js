@@ -33,12 +33,7 @@ export default function JobsPage() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
           <button onClick={() => navigate('earn')} style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', fontSize: 20, padding: 0 }}>←</button>
           <h1 style={{ fontSize: 18, fontWeight: 800, color: '#f1f5f9', margin: 0 }}>💼 Freelance Jobs</h1>
-          <button
-            onClick={() => navigate('post_job')}
-            style={{ marginLeft: 'auto', background: '#2563eb', color: '#fff', border: 'none', borderRadius: 10, padding: '7px 14px', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
-          >
-            + Post Job
-          </button>
+          <span style={{ marginLeft: 'auto', color: '#64748b', fontSize: 11 }}>Remote opportunities</span>
         </div>
         <input
           value={search}

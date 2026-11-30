@@ -2,11 +2,12 @@
 import { useState, useEffect } from 'react'
 import { useApp } from '../../lib/context'
 import { post } from '../../lib/api'
+import { formatKes } from '../../lib/currency'
 
 const SLOTS = [
-  { id: '30min', name: '30-min Strategy Call', price: 'KES 500',  emoji: '⚡', desc: 'Quick focused session — clarity on one specific goal' },
-  { id: '60min', name: '60-min Deep Dive',     price: 'KES 1,000', emoji: '🎯', desc: 'Full session — business, career or tech strategy' },
-  { id: '90min', name: '90-min Full Audit',    price: 'KES 1,500', emoji: '🏆', desc: 'Complete audit of your skills, brand and income plan' },
+  { id: '30min', name: '30-min Strategy Call', price: 500,  emoji: '⚡', desc: 'Quick focused session — clarity on one specific goal' },
+  { id: '60min', name: '60-min Deep Dive',     price: 1000, emoji: '🎯', desc: 'Full session — business, career or tech strategy' },
+  { id: '90min', name: '90-min Full Audit',    price: 1500, emoji: '🏆', desc: 'Complete audit of your skills, brand and income plan' },
 ]
 
 export default function CoachingPage() {
@@ -45,7 +46,7 @@ export default function CoachingPage() {
     setLoading(true); setError('')
     try {
       const r = await post('/coaching/book/card', { slot: slot.id, ...form })
-      if (r.payment_url) window.open(r.payment_url, '_blank')
+      if (r.url) window.open(r.url, '_blank')
       else setError(r.error || 'Failed')
     } catch { setError('Payment failed') }
     finally { setLoading(false) }
@@ -109,7 +110,7 @@ export default function CoachingPage() {
                       <div style={{ fontSize: 15, fontWeight: 700, color: '#f1f5f9' }}>{s.name}</div>
                       <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 2 }}>{s.desc}</div>
                     </div>
-                    <div style={{ fontSize: 18, fontWeight: 800, color: '#2563eb', flexShrink: 0, marginLeft: 12 }}>{s.price}</div>
+                    <div style={{ fontSize: 18, fontWeight: 800, color: '#2563eb', flexShrink: 0, marginLeft: 12 }}>{formatKes(s.price)}</div>
                   </div>
                 </div>
               ))}
@@ -120,7 +121,7 @@ export default function CoachingPage() {
             <>
               <div style={{ background: '#1e3a8a22', border: '1px solid #2563eb55', borderRadius: 12, padding: '12px 14px', marginBottom: 20, display: 'flex', justifyContent: 'space-between' }}>
                 <span style={{ color: '#93c5fd', fontWeight: 600, fontSize: 14 }}>{slot?.name}</span>
-                <span style={{ color: '#2563eb', fontWeight: 800 }}>{slot?.price}</span>
+                <span style={{ color: '#2563eb', fontWeight: 800 }}>{slot ? formatKes(slot.price) : ''}</span>
               </div>
               {error && <div style={{ background: '#450a0a', color: '#fca5a5', borderRadius: 10, padding: '10px 14px', marginBottom: 14, fontSize: 13 }}>{error}</div>}
               {[

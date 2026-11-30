@@ -2,11 +2,12 @@
 import { useState, useEffect } from 'react'
 import { useApp } from '../../lib/context'
 import { post } from '../../lib/api'
+import { formatKes } from '../../lib/currency'
 
 const PACKAGES = [
-  { id: 'basic',    name: 'Basic CV',           price: 'KES 500',  desc: '1-page professional CV',                   emoji: '📄' },
-  { id: 'standard', name: 'Standard Bundle',    price: 'KES 1,000', desc: 'CV + Cover Letter',                       emoji: '📋' },
-  { id: 'premium',  name: 'Premium Bundle',     price: 'KES 1,500', desc: 'CV + Cover Letter + LinkedIn Optimisation', emoji: '👑' },
+  { id: 'basic',    name: 'Basic CV',           price: 500,  desc: '1-page professional CV',                   emoji: '📄' },
+  { id: 'standard', name: 'Standard Bundle',    price: 1000, desc: 'CV + Cover Letter',                       emoji: '📋' },
+  { id: 'premium',  name: 'Premium Bundle',     price: 1500, desc: 'CV + Cover Letter + LinkedIn Optimisation', emoji: '👑' },
 ]
 
 export default function CVPage() {
@@ -45,7 +46,7 @@ export default function CVPage() {
     setLoading(true); setError('')
     try {
       const r = await post('/cv/request/card', { package: pkg.id, ...form })
-      if (r.payment_url) window.open(r.payment_url, '_blank')
+      if (r.url) window.open(r.url, '_blank')
       else setError(r.error || 'Failed')
     } catch { setError('Payment failed') }
     finally { setLoading(false) }
@@ -112,7 +113,7 @@ export default function CVPage() {
                       <div style={{ fontSize: 15, fontWeight: 700, color: '#f1f5f9' }}>{p.name}</div>
                       <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 2 }}>{p.desc}</div>
                     </div>
-                    <div style={{ fontSize: 18, fontWeight: 800, color: '#2563eb' }}>{p.price}</div>
+                    <div style={{ fontSize: 18, fontWeight: 800, color: '#2563eb' }}>{formatKes(p.price)}</div>
                   </div>
                 </div>
               ))}
@@ -123,7 +124,7 @@ export default function CVPage() {
             <>
               <div style={{ background: '#1e3a8a22', border: '1px solid #2563eb55', borderRadius: 12, padding: '12px 14px', marginBottom: 20, display: 'flex', justifyContent: 'space-between' }}>
                 <span style={{ color: '#93c5fd', fontWeight: 600, fontSize: 14 }}>{pkg?.name}</span>
-                <span style={{ color: '#2563eb', fontWeight: 800 }}>{pkg?.price}</span>
+                <span style={{ color: '#2563eb', fontWeight: 800 }}>{pkg ? formatKes(pkg.price) : ''}</span>
               </div>
               {error && <div style={{ background: '#450a0a', color: '#fca5a5', borderRadius: 10, padding: '10px 14px', marginBottom: 14, fontSize: 13 }}>{error}</div>}
               {[
@@ -150,7 +151,7 @@ export default function CVPage() {
             <>
               <div style={{ background: '#1e3a8a22', border: '1px solid #2563eb55', borderRadius: 12, padding: '12px 14px', marginBottom: 20, display: 'flex', justifyContent: 'space-between' }}>
                 <span style={{ color: '#93c5fd', fontWeight: 600, fontSize: 14 }}>{pkg?.name}</span>
-                <span style={{ color: '#2563eb', fontWeight: 800 }}>{pkg?.price}</span>
+                <span style={{ color: '#2563eb', fontWeight: 800 }}>{pkg ? formatKes(pkg.price) : ''}</span>
               </div>
               {error && <div style={{ background: '#450a0a', color: '#fca5a5', borderRadius: 10, padding: '10px 14px', marginBottom: 14, fontSize: 13 }}>{error}</div>}
               <div style={{ marginBottom: 14 }}>
