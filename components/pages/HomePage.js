@@ -1,5 +1,8 @@
 'use client'
+import { useEffect, useState } from 'react'
 import { useApp } from '../../lib/context'
+import { post } from '../../lib/api'
+import { formatKes } from '../../lib/currency'
 
 const SHORTCUTS = [
   { icon: '🎓', title: 'Learn skills', detail: 'Build practical skills', page: 'learn', tint: '#1d4ed8' },
@@ -19,6 +22,26 @@ const PILLARS = [
 export default function HomePage() {
   const { user, navigate } = useApp()
   const firstName = (user?.name || user?.email || '').split(/[ @]/)[0]
+  const [featuredProducts, setFeaturedProducts] = useState([])
+  const [storeLoading, setStoreLoading] = useState(true)
+  const [storeUnavailable, setStoreUnavailable] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    post('/store/list', {}).then(result => {
+      if (!active) return
+      if (result.ok && Array.isArray(result.products)) {
+        setFeaturedProducts(result.products.slice(0, 4))
+      } else {
+        setStoreUnavailable(true)
+      }
+    }).catch(() => {
+      if (active) setStoreUnavailable(true)
+    }).finally(() => {
+      if (active) setStoreLoading(false)
+    })
+    return () => { active = false }
+  }, [])
 
   return (
     <main style={{ minHeight: '100vh', background: '#080f20', color: '#f8fafc', paddingBottom: 'calc(104px + env(safe-area-inset-bottom))' }}>
@@ -97,6 +120,64 @@ export default function HomePage() {
               <button onClick={() => navigate('jobs')} style={{ background: '#ffffff0b', border: '1px solid #ffffff25', color: '#e2e8f0', borderRadius: 11, padding: '10px 13px', fontSize: 12, fontWeight: 800, cursor: 'pointer' }}>Find work →</button>
             </div>
           </div>
+        </section>
+
+
+        <section style={{ marginTop: 38 }}>
+          <div style={{ display: 'flex', alignItems: 'end', justifyContent: 'space-between', gap: 12, marginBottom: 15 }}>
+            <div>
+              <div style={{ color: '#60a5fa', fontSize: 10, letterSpacing: 1.8, fontWeight: 850, textTransform: 'uppercase', marginBottom: 7 }}>From the DGS store</div>
+              <h2 style={{ fontSize: 21, letterSpacing: -.5, fontWeight: 850 }}>Featured products</h2>
+              <p style={{ color: '#94a3b8', fontSize: 12, marginTop: 5 }}>Live products and prices from the marketplace.</p>
+            </div>
+            <button onClick={() => navigate('store')} style={{ background: 'transparent', border: '1px solid #334155', color: '#bfdbfe', borderRadius: 10, padding: '9px 11px', fontSize: 11, fontWeight: 800, cursor: 'pointer', whiteSpace: 'nowrap' }}>View store →</button>
+          </div>
+          {storeLoading ? (
+            <div style={{ padding: 20, border: '1px solid #24334c', borderRadius: 16, color: '#94a3b8', fontSize: 12 }}>Loading current products…</div>
+          ) : featuredProducts.length ? (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,220px),1fr))', gap: 11 }}>
+              {featuredProducts.map(product => (
+                <button key={product.id} onClick={() => navigate('store')} style={{ minWidth: 0, textAlign: 'left', borderRadius: 16, border: '1px solid #24334c', background: 'linear-gradient(145deg,#142238,#101a2c)', padding: 15, color: 'inherit', cursor: 'pointer' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center', marginBottom: 10 }}>
+                    <span style={{ color: '#93c5fd', fontSize: 10, fontWeight: 800, textTransform: 'uppercase' }}>{product.kind || 'Digital product'}</span>
+                    {product.owned && <span style={{ color: '#86efac', fontSize: 9, fontWeight: 800 }}>OWNED</span>}
+                  </div>
+                  <div style={{ fontSize: 14, fontWeight: 850, lineHeight: 1.35, marginBottom: 7 }}>{product.title || 'DGS product'}</div>
+                  {product.description && <p style={{ color: '#94a3b8', fontSize: 11, lineHeight: 1.5, minHeight: 32, marginBottom: 12 }}>{product.description}</p>}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, borderTop: '1px solid #26364e', paddingTop: 11 }}>
+                    <span style={{ color: '#86efac', fontSize: 14, fontWeight: 900 }}>{formatKes(product.price_kes)}</span>
+                    <span style={{ color: '#93c5fd', fontSize: 10, fontWeight: 800 }}>Explore →</span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div style={{ padding: 20, border: '1px solid #24334c', borderRadius: 16, background: '#101a2c' }}>
+              <div style={{ color: '#e2e8f0', fontSize: 13, fontWeight: 750 }}>{storeUnavailable ? 'Marketplace products are temporarily unavailable.' : 'The store is getting ready.'}</div>
+              <p style={{ color: '#94a3b8', fontSize: 11, lineHeight: 1.55, margin: '6px 0 12px' }}>Visit the marketplace to check the latest listings and availability.</p>
+              <button onClick={() => navigate('store')} style={{ background: '#1d4ed8', color: '#fff', border: 0, borderRadius: 9, padding: '9px 12px', fontSize: 11, fontWeight: 800, cursor: 'pointer' }}>Open marketplace →</button>
+            </div>
+          )}
+        </section>
+
+        <section style={{ marginTop: 38, border: '1px solid #263b5d', borderRadius: 22, padding: 22, background: 'linear-gradient(135deg,#14243b,#101a2c)' }}>
+          <div style={{ color: '#60a5fa', fontSize: 10, letterSpacing: 1.8, fontWeight: 850, textTransform: 'uppercase', marginBottom: 7 }}>Built around clarity</div>
+          <h2 style={{ fontSize: 21, fontWeight: 850, marginBottom: 15 }}>A more connected way to grow</h2>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,190px),1fr))', gap: 15 }}>
+            <div>
+              <div style={{ color: '#bfdbfe', fontSize: 13, fontWeight: 850, marginBottom: 5 }}>Email-verified accounts</div>
+              <p style={{ color: '#94a3b8', fontSize: 11, lineHeight: 1.6 }}>New accounts use an email verification step before account access is activated.</p>
+            </div>
+            <div>
+              <div style={{ color: '#bfdbfe', fontSize: 13, fontWeight: 850, marginBottom: 5 }}>Clear product pricing</div>
+              <p style={{ color: '#94a3b8', fontSize: 11, lineHeight: 1.6 }}>Marketplace listings show product information and prices before you start checkout.</p>
+            </div>
+            <div>
+              <div style={{ color: '#bfdbfe', fontSize: 13, fontWeight: 850, marginBottom: 5 }}>Business-configured AI</div>
+              <p style={{ color: '#94a3b8', fontSize: 11, lineHeight: 1.6 }}>Business chatbot owners can provide their own products, services, FAQs and policies.</p>
+            </div>
+          </div>
+          <p style={{ color: '#64748b', fontSize: 10, lineHeight: 1.5, marginTop: 15, borderTop: '1px solid #26364e', paddingTop: 12 }}>Always review the details shown in DGS before making a purchase or relying on business information.</p>
         </section>
 
         <section style={{ marginTop: 38, paddingBottom: 18 }}>
