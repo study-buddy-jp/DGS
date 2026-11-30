@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react'
 import { useApp } from '../../lib/context'
 import { post } from '../../lib/api'
+import { formatKes } from '../../lib/currency'
 
 export default function EarningsPage() {
   const { user, navigate } = useApp()
@@ -51,11 +52,11 @@ export default function EarningsPage() {
         <div style={{ padding: 16 }}>
           <div style={{ background: 'linear-gradient(135deg, #1e3a8a, #2563eb)', borderRadius: 20, padding: 24, marginBottom: 16, textAlign: 'center' }}>
             <div style={{ fontSize: 12, color: '#bfdbfe', fontWeight: 600, marginBottom: 8 }}>TOTAL EARNED</div>
-            <div style={{ fontSize: 34, fontWeight: 900, color: '#fff' }}>KES {total.toLocaleString()}</div>
+            <div style={{ fontSize: 34, fontWeight: 900, color: '#fff' }}>{formatKes(total)}</div>
             <div style={{ fontSize: 12, color: '#bfdbfe', marginTop: 4 }}>Based on verified and paid sales</div>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-            {[['Pending payout', pending, '#fbbf24'], ['Already paid', paid, '#4ade80'], ['Sales as seller', seller.length, '#93c5fd'], ['Sales as promoter', promoter.length, '#c4b5fd'], ['Coin balance', coins, '#fbbf24'], ['Coin value', `KES ${(coins * 5).toLocaleString()}`, '#fbbf24']].map(([label, value, color]) => (
+            {[['Pending payout', pending, '#fbbf24'], ['Already paid', paid, '#4ade80'], ['Sales as seller', seller.length, '#93c5fd'], ['Sales as promoter', promoter.length, '#c4b5fd'], ['Coin balance', coins, '#fbbf24'], ['Coin value', formatKes(coins * 5), '#fbbf24']].map(([label, value, color]) => (
               <div key={label} style={{ background: '#1e293b', border: '1px solid #334155', borderRadius: 14, padding: 14 }}>
                 <div style={{ fontSize: 18, fontWeight: 800, color }}>{typeof value === 'number' ? value.toLocaleString() : value}</div>
                 <div style={{ fontSize: 11, color: '#64748b', marginTop: 4 }}>{label}</div>
@@ -71,7 +72,7 @@ export default function EarningsPage() {
                 <div style={{ fontSize: 13, fontWeight: 700, color: '#f1f5f9' }}>{sale.product_title || sale.sale_type || 'Sale'}</div>
                 <div style={{ fontSize: 11, color: '#64748b', marginTop: 4 }}>{sale.role} · {sale.status || 'pending'} · {sale.ts ? new Date(sale.ts * 1000).toLocaleDateString() : ''}</div>
               </div>
-              <div style={{ fontSize: 14, fontWeight: 800, color: '#4ade80', whiteSpace: 'nowrap' }}>KES {Number(sale.amount).toLocaleString()}</div>
+              <div style={{ fontSize: 14, fontWeight: 800, color: '#4ade80', whiteSpace: 'nowrap' }}>{formatKes(sale.amount)}</div>
             </div>
           ))}
         </div>
