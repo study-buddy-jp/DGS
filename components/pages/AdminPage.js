@@ -11,6 +11,7 @@ export default function AdminPage() {
   const { user, navigate } = useApp()
   const [stats, setStats] = useState(null)
   const [earnings, setEarnings] = useState(null)
+  const [chatbotAdmin, setChatbotAdmin] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [filter, setFilter] = useState('all')
@@ -20,14 +21,16 @@ export default function AdminPage() {
     setLoading(true)
     setError('')
     try {
-      const [s, e] = await Promise.all([
+      const [s, e, cb] = await Promise.all([
         post('/admin/stats', {}),
         post('/admin/earnings/summary', {}),
+        post('/admin/chatbots', {}),
       ])
       if (!s.ok) throw new Error(s.error || 'Could not load admin transactions.')
       if (!e.ok) throw new Error(e.error || 'Could not load referral and seller earnings.')
       setStats(s)
       setEarnings(e)
+      if (cb.ok) setChatbotAdmin(cb)
     } catch (err) {
       setError(err.message || 'Unable to load admin data.')
     } finally {
@@ -91,6 +94,24 @@ export default function AdminPage() {
               <div style={{ ...muted, marginTop: 3 }}>{note}</div>
             </div>)}
           </div>
+        </section>
+
+        <section style={{ padding: '0 16px 16px' }}>
+          <h2 style={{ fontSize: 15, margin: '0 0 12px' }}>Chatbot subscriptions</h2>
+          <div style={{ display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(130px,1fr))',gap:10,marginBottom:10 }}>
+            {[['Chatbots',chatbotAdmin?.chatbot_count||0],['Active',chatbotAdmin?.active_count||0],['Expired',chatbotAdmin?.expired_count||0],['Pending payments',chatbotAdmin?.pending_count||0],['Paid chatbot revenue',formatKes(chatbotAdmin?.paid_total||0)]].map(([label,value])=><div key={label} style={panel}><div style={{fontSize:18,fontWeight:900}}>{value}</div><div style={muted}>{label}</div></div>)}
+          </div>
+          <h3 style={{fontSize:13,margin:'12px 0 8px'}}>Business bots</h3>
+          {(chatbotAdmin?.chatbots||[]).length ? chatbotAdmin.chatbots.map((bot,i)=><div key={bot.slug||i} style={{...panel,marginBottom:8}}>
+            <div style={{display:'flex',justifyContent:'space-between',gap:8,flexWrap:'wrap'}}><strong>{bot.business_name||'Business chatbot'}</strong><span style={{fontSize:11,color:bot.subscription_status==='active'?'#4ade80':bot.subscription_status==='expired'?'#f87171':'#fbbf24'}}>{bot.subscription_status}</span></div>
+            <div style={{...muted,marginTop:4}}>{bot.email} · {bot.plan||'starter'} · Expires: {bot.plan_expires||'Not activated'}</div>
+            <a href={bot.chat_url} target="_blank" rel="noreferrer" style={{color:'#93c5fd',fontSize:12}}>Open chatbot ↗</a>
+          </div>) : <div style={{...panel,...muted}}>No business chatbots registered yet.</div>}
+          <h3 style={{fontSize:13,margin:'12px 0 8px'}}>Chatbot subscription payments</h3>
+          {(chatbotAdmin?.payments||[]).length ? chatbotAdmin.payments.map((p,i)=><div key={p.checkout_id||i} style={{...panel,marginBottom:7,display:'flex',justifyContent:'space-between',gap:10}}>
+            <div style={{minWidth:0}}><strong style={{fontSize:12}}>{p.skill.replace('chatbot_','Chatbot ')}</strong><div style={muted}>{p.email} · {p.checkout_id}</div><div style={muted}>{p.created_ts?new Date(p.created_ts*1000).toLocaleString():''}</div></div>
+            <div style={{textAlign:'right',whiteSpace:'nowrap'}}><strong>{formatKes(p.amount)}</strong><div style={{...muted,color:p.status==='paid'?'#4ade80':p.status==='failed'?'#f87171':'#fbbf24'}}>{p.status}</div></div>
+          </div>) : <div style={{...panel,...muted}}>No chatbot subscription payments recorded yet.</div>}
         </section>
 
         <section style={{ padding: '0 16px 16px' }}>
