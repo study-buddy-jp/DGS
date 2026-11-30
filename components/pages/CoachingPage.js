@@ -45,7 +45,7 @@ export default function CoachingPage() {
     setLoading(true); setError('')
     try {
       const r = await post('/coaching/book/card', { slot: slot.id, ...form })
-      if (r.payment_url) window.open(r.payment_url, '_blank')
+      if (r.url) window.open(r.url, '_blank')
       else setError(r.error || 'Failed')
     } catch { setError('Payment failed') }
     finally { setLoading(false) }
