@@ -36,6 +36,9 @@ export default function ChatbotPage() {
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const [copied, setCopied] = useState(false)
+  const [paymentPhone, setPaymentPhone] = useState('')
+  const [paying, setPaying] = useState(false)
+  const [paymentMessage, setPaymentMessage] = useState('')
 
   useEffect(() => {
     let alive = true
@@ -87,6 +90,26 @@ export default function ChatbotPage() {
     }
     setChatUrl(result.chat_url || '')
     setNotice('Your business chat page is ready. Copy the link and share it with customers.')
+  }
+
+  async function subscribe(method) {
+    if (!user) { navigate('login'); return }
+    if (method === 'mpesa' && !paymentPhone.trim()) {
+      setPaymentMessage('Enter the M-Pesa phone number for the subscription.')
+      return
+    }
+    setPaying(true); setPaymentMessage('')
+    const result = method === 'mpesa'
+      ? await post('/chatbot/subscribe', { plan: form.plan, phone: paymentPhone })
+      : await post('/chatbot/subscribe/card', { plan: form.plan })
+    setPaying(false)
+    if (result.ok && method === 'card' && result.url) {
+      window.location.assign(result.url)
+    } else if (result.ok && result.checkout_id) {
+      setPaymentMessage(`M-Pesa prompt sent to ${paymentPhone}. Approve it on your phone; your ${form.plan} subscription activates after payment confirmation.`)
+    } else {
+      setPaymentMessage(result.error || 'Could not start the subscription payment.')
+    }
   }
 
   async function copyLink() {
@@ -185,6 +208,18 @@ export default function ChatbotPage() {
                 </label>
               ))}
             </div>
+          </section>
+
+          <section style={cardStyle}>
+            <h2 style={{ fontSize: 16, fontWeight: 850, marginBottom: 5 }}>3. Pay for your subscription</h2>
+            <p style={{ color: '#94a3b8', fontSize: 12, marginBottom: 12 }}>The selected plan is charged monthly in Kenyan shillings.</p>
+            <label style={labelStyle}>M-Pesa phone number</label>
+            <input style={fieldStyle} value={paymentPhone} onChange={e => setPaymentPhone(e.target.value)} placeholder="07XX XXX XXX or +254…" />
+            <div style={{ display: 'flex', gap: 9, marginTop: 12 }}>
+              <button type="button" disabled={paying} onClick={() => subscribe('mpesa')} style={{ flex: 1, background: '#15803d', color: '#fff', border: 0, borderRadius: 10, padding: 12, fontWeight: 800 }}>Pay with M-Pesa</button>
+              <button type="button" disabled={paying} onClick={() => subscribe('card')} style={{ flex: 1, background: '#1d4ed8', color: '#fff', border: 0, borderRadius: 10, padding: 12, fontWeight: 800 }}>Visa / Card</button>
+            </div>
+            {paymentMessage && <div role="status" style={{ color: '#bfdbfe', fontSize: 12, marginTop: 10 }}>{paymentMessage}</div>}
           </section>
 
           {error && <div role="alert" style={{ background: '#450a0a', border: '1px solid #991b1b', color: '#fecaca', borderRadius: 11, padding: 12, marginBottom: 12, fontSize: 13 }}>{error}</div>}
