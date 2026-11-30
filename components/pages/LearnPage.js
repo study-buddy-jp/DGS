@@ -1,5 +1,5 @@
 'use client'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useApp } from '../../lib/context'
 import { formatKes } from '../../lib/currency'
 
@@ -35,6 +35,31 @@ export default function LearnPage() {
   const { navigate, user } = useApp()
   const [openGroup, setOpenGroup] = useState(null)
   const [selectedSkill, setSelectedSkill] = useState(null)
+  useEffect(() => {
+    const restoreSelection = () => {
+      const params = new URLSearchParams(window.location.search)
+      const skill = params.get('skill')
+      const group = params.get('group')
+      const validGroup = Object.prototype.hasOwnProperty.call(GROUPS, group) ? group : null
+      const validSkill = Object.values(GROUPS).some(items => items.includes(skill)) ? skill : null
+      setOpenGroup(validGroup || (validSkill ? Object.keys(GROUPS).find(key => GROUPS[key].includes(validSkill)) : null))
+      setSelectedSkill(validSkill)
+    }
+    restoreSelection()
+    window.addEventListener('popstate', restoreSelection)
+    return () => window.removeEventListener('popstate', restoreSelection)
+  }, [])
+
+  function saveLearnLocation(group, skill = null) {
+    const url = new URL(window.location.href)
+    url.searchParams.set('page', 'learn')
+    if (group) url.searchParams.set('group', group)
+    else url.searchParams.delete('group')
+    if (skill) url.searchParams.set('skill', skill)
+    else url.searchParams.delete('skill')
+    window.history.pushState({ ...(window.history.state || {}), dgsPage: 'learn' }, '', url.pathname + url.search + url.hash)
+  }
+
   const owned = user?.skills || []
   const progress = user?.progress || {}
   const certificates = user?.certs || []
@@ -46,7 +71,7 @@ export default function LearnPage() {
     return (
       <div style={{ minHeight: '100vh', background: '#0f172a', paddingBottom: 90 }}>
         <div style={{ padding: '24px 20px', background: 'linear-gradient(135deg, #1e3a8a, #2563eb)' }}>
-          <button onClick={() => setSelectedSkill(null)} style={{ background: 'none', border: 0, color: '#dbeafe', cursor: 'pointer', fontSize: 14, marginBottom: 18 }}>← All skills</button>
+          <button onClick={() => window.history.back()} style={{ background: 'none', border: 0, color: '#dbeafe', cursor: 'pointer', fontSize: 14, marginBottom: 18 }}>← All skills</button>
           <div style={{ fontSize: 36, marginBottom: 8 }}>{ICONS[selectedSkill] || '📘'}</div>
           <h1 style={{ fontSize: 24, fontWeight: 900, color: '#fff', margin: 0 }}>{selectedSkill}</h1>
           <p style={{ fontSize: 13, color: '#dbeafe', marginTop: 8 }}>A structured learning path from beginner to advanced.</p>
@@ -81,12 +106,12 @@ export default function LearnPage() {
         {user && <button onClick={() => navigate('my_learning')} style={{ width: '100%', background: '#1e293b', border: '1px solid #2563eb', borderRadius: 14, padding: 14, cursor: 'pointer', textAlign: 'left', marginBottom: 16, color: '#93c5fd', fontWeight: 700 }}>📚 My Learning · {owned.length} unlocked skills →</button>}
         {Object.entries(GROUPS).map(([group, skills]) => (
           <div key={group} style={{ marginBottom: 10 }}>
-            <button onClick={() => setOpenGroup(openGroup === group ? null : group)} style={{ width: '100%', background: '#1e293b', border: `1px solid ${openGroup === group ? '#2563eb' : '#334155'}`, borderRadius: openGroup === group ? '14px 14px 0 0' : 14, padding: '14px 16px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <button onClick={() => { const nextGroup = openGroup === group ? null : group; setOpenGroup(nextGroup); setSelectedSkill(null); saveLearnLocation(nextGroup); }} style={{ width: '100%', background: '#1e293b', border: `1px solid ${openGroup === group ? '#2563eb' : '#334155'}`, borderRadius: openGroup === group ? '14px 14px 0 0' : 14, padding: '14px 16px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <span style={{ fontSize: 14, fontWeight: 700, color: '#f1f5f9' }}>{group} · {skills.length}</span>
               <span style={{ color: '#64748b' }}>{openGroup === group ? '▲' : '▼'}</span>
             </button>
             {openGroup === group && <div style={{ background: '#0f172a', border: '1px solid #2563eb', borderTop: 0, borderRadius: '0 0 14px 14px', padding: 8 }}>
-              {skills.map(skill => <button key={skill} onClick={() => setSelectedSkill(skill)} style={{ width: '100%', background: owned.includes(skill) ? '#052e16' : '#1e293b', border: '1px solid #334155', borderRadius: 10, padding: '12px 14px', cursor: 'pointer', textAlign: 'left', marginBottom: 6, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              {skills.map(skill => <button key={skill} onClick={() => { setSelectedSkill(skill); saveLearnLocation(group, skill); }} style={{ width: '100%', background: owned.includes(skill) ? '#052e16' : '#1e293b', border: '1px solid #334155', borderRadius: 10, padding: '12px 14px', cursor: 'pointer', textAlign: 'left', marginBottom: 6, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                 <span style={{ fontSize: 13, fontWeight: 600, color: owned.includes(skill) ? '#86efac' : '#f1f5f9' }}>{ICONS[skill] || '📘'} {skill}</span>
                 <span style={{ fontSize: 11, color: owned.includes(skill) ? '#22c55e' : '#93c5fd', fontWeight: 700 }}>{owned.includes(skill) ? 'Unlocked' : formatKes(PRICES[skill] || 0)}</span>
               </button>)}
