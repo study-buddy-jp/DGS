@@ -5,16 +5,16 @@ import { post } from '../../lib/api'
 import { formatKes } from '../../lib/currency'
 
 const SLOTS = [
-  { id: '30min', name: '30-min Strategy Call', price: 500,  emoji: '⚡', desc: 'Quick focused session — clarity on one specific goal' },
-  { id: '60min', name: '60-min Deep Dive',     price: 1000, emoji: '🎯', desc: 'Full session — business, career or tech strategy' },
-  { id: '90min', name: '90-min Full Audit',    price: 1500, emoji: '🏆', desc: 'Complete audit of your skills, brand and income plan' },
+  { id: '30min', name: '30-min Strategy Call', price: 650, priceUsd: 5,  emoji: '⚡', desc: 'Quick focused session — clarity on one specific goal' },
+  { id: '60min', name: '60-min Deep Dive',     price: 1300, priceUsd: 10, emoji: '🎯', desc: 'Full session — business, career or tech strategy' },
+  { id: '90min', name: '90-min Full Audit',    price: 2600, priceUsd: 20, emoji: '🏆', desc: 'Complete audit of your skills, brand and income plan' },
 ]
 
 export default function CoachingPage() {
   const { user, navigate } = useApp()
   const [tab, setTab] = useState('book')
   const [slot, setSlot] = useState(null)
-  const [form, setForm] = useState({ name: user?.name || '', email: user?.email || '', topic: '', preferred_time: '' })
+  const [form, setForm] = useState({ name: '', email: '', topic: '', preferred_time: '' })
   const [phone, setPhone] = useState('')
   const [step, setStep] = useState('pick')
   const [loading, setLoading] = useState(false)
@@ -35,9 +35,11 @@ export default function CoachingPage() {
     if (!phone) { setError('Enter M-Pesa number'); return }
     setLoading(true); setError('')
     try {
-      const r = await post('/coaching/book', { slot: slot.id, phone, ...form })
-      if (r.error) { setError(r.error); return }
+      const r = await post('/coaching/book', { slot_type: slot.id, phone, ...form })
+      if (!r.ok || !r.checkout_id) { setError(r.error || 'M-Pesa payment could not be started.'); return }
       setStep('confirm')
+      setForm({ name: '', email: '', topic: '', preferred_time: '' })
+      setPhone('')
     } catch { setError('Payment failed') }
     finally { setLoading(false) }
   }
@@ -45,9 +47,14 @@ export default function CoachingPage() {
   async function payCard() {
     setLoading(true); setError('')
     try {
-      const r = await post('/coaching/book/card', { slot: slot.id, ...form })
-      if (r.url) window.open(r.url, '_blank')
-      else setError(r.error || 'Failed')
+      const r = await post('/coaching/book/card', { slot_type: slot.id, ...form })
+      if (r.ok && r.url) {
+        window.open(r.url, '_blank', 'noopener,noreferrer')
+        setForm({ name: '', email: '', topic: '', preferred_time: '' })
+        setPhone('')
+        setSlot(null)
+        setStep('pick')
+      } else setError(r.error || 'Card payment could not be started.')
     } catch { setError('Payment failed') }
     finally { setLoading(false) }
   }
@@ -70,7 +77,7 @@ export default function CoachingPage() {
         </div>
         <div style={{ display: 'flex' }}>
           {['book', 'bookings'].map(t => (
-            <button key={t} onClick={() => { setTab(t); setStep('pick') }} style={{ flex: 1, background: 'none', border: 'none', borderBottom: tab === t ? '2px solid #2563eb' : '2px solid transparent', color: tab === t ? '#2563eb' : '#64748b', fontWeight: 700, fontSize: 13, padding: '10px 0', cursor: 'pointer' }}>{t === 'book' ? 'Book Session' : 'My Bookings'}</button>
+            <button key={t} onClick={() => { setTab(t); setStep('pick'); if (t === 'book') { setForm({ name: '', email: '', topic: '', preferred_time: '' }); setPhone(''); setSlot(null); setError('') } }} style={{ flex: 1, background: 'none', border: 'none', borderBottom: tab === t ? '2px solid #2563eb' : '2px solid transparent', color: tab === t ? '#2563eb' : '#64748b', fontWeight: 700, fontSize: 13, padding: '10px 0', cursor: 'pointer' }}>{t === 'book' ? 'Book Session' : 'My Bookings'}</button>
           ))}
         </div>
       </div>
@@ -110,7 +117,7 @@ export default function CoachingPage() {
                       <div style={{ fontSize: 15, fontWeight: 700, color: '#f1f5f9' }}>{s.name}</div>
                       <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 2 }}>{s.desc}</div>
                     </div>
-                    <div style={{ fontSize: 18, fontWeight: 800, color: '#2563eb', flexShrink: 0, marginLeft: 12 }}>{formatKes(s.price)}</div>
+                    <div style={{ fontSize: 18, fontWeight: 800, color: '#2563eb', flexShrink: 0, marginLeft: 12 }}>$s.priceUsd.toFixed(2)</div>
                   </div>
                 </div>
               ))}
@@ -121,7 +128,7 @@ export default function CoachingPage() {
             <>
               <div style={{ background: '#1e3a8a22', border: '1px solid #2563eb55', borderRadius: 12, padding: '12px 14px', marginBottom: 20, display: 'flex', justifyContent: 'space-between' }}>
                 <span style={{ color: '#93c5fd', fontWeight: 600, fontSize: 14 }}>{slot?.name}</span>
-                <span style={{ color: '#2563eb', fontWeight: 800 }}>{slot ? formatKes(slot.price) : ''}</span>
+                <span style={{ color: '#2563eb', fontWeight: 800 }}>{slot ? `${slot.priceUsd.toFixed(2)}` : ''}</span>
               </div>
               {error && <div style={{ background: '#450a0a', color: '#fca5a5', borderRadius: 10, padding: '10px 14px', marginBottom: 14, fontSize: 13 }}>{error}</div>}
               {[
@@ -144,7 +151,7 @@ export default function CoachingPage() {
             <>
               <div style={{ background: '#1e3a8a22', border: '1px solid #2563eb55', borderRadius: 12, padding: '12px 14px', marginBottom: 20, display: 'flex', justifyContent: 'space-between' }}>
                 <span style={{ color: '#93c5fd', fontWeight: 600, fontSize: 14 }}>{slot?.name}</span>
-                <span style={{ color: '#2563eb', fontWeight: 800 }}>{slot?.price}</span>
+                <span style={{ color: '#2563eb', fontWeight: 800 }}>{slot ? `${slot.priceUsd.toFixed(2)}` : ''}</span>
               </div>
               {error && <div style={{ background: '#450a0a', color: '#fca5a5', borderRadius: 10, padding: '10px 14px', marginBottom: 14, fontSize: 13 }}>{error}</div>}
               <div style={{ marginBottom: 14 }}>
