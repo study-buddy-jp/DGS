@@ -13,11 +13,15 @@ const labelStyle = {
   marginBottom: 6, display: 'block',
 }
 
+
+const countryCodes = [["KE","Kenya","+254"],["UG","Uganda","+256"],["TZ","Tanzania","+255"],["RW","Rwanda","+250"],["ET","Ethiopia","+251"],["NG","Nigeria","+234"],["GH","Ghana","+233"],["ZA","South Africa","+27"],["EG","Egypt","+20"],["US","United States","+1"],["CA","Canada","+1"],["GB","United Kingdom","+44"],["IE","Ireland","+353"],["AU","Australia","+61"],["NZ","New Zealand","+64"],["IN","India","+91"],["PK","Pakistan","+92"],["BD","Bangladesh","+880"],["PH","Philippines","+63"],["SG","Singapore","+65"],["MY","Malaysia","+60"],["ID","Indonesia","+62"],["TH","Thailand","+66"],["VN","Vietnam","+84"],["CN","China","+86"],["JP","Japan","+81"],["KR","South Korea","+82"],["AE","United Arab Emirates","+971"],["SA","Saudi Arabia","+966"],["QA","Qatar","+974"],["TR","Türkiye","+90"],["IL","Israel","+972"],["DE","Germany","+49"],["FR","France","+33"],["ES","Spain","+34"],["IT","Italy","+39"],["NL","Netherlands","+31"],["BE","Belgium","+32"],["CH","Switzerland","+41"],["AT","Austria","+43"],["SE","Sweden","+46"],["NO","Norway","+47"],["DK","Denmark","+45"],["FI","Finland","+358"],["PL","Poland","+48"],["PT","Portugal","+351"],["GR","Greece","+30"],["RU","Russia","+7"],["UA","Ukraine","+380"],["BR","Brazil","+55"],["MX","Mexico","+52"],["AR","Argentina","+54"],["CL","Chile","+56"],["CO","Colombia","+57"],["PE","Peru","+51"],["JM","Jamaica","+1"],["MA","Morocco","+212"],["DZ","Algeria","+213"],["SN","Senegal","+221"],["CI","Cote d'Ivoire","+225"],["CM","Cameroon","+237"],["ZM","Zambia","+260"],["ZW","Zimbabwe","+263"],["MW","Malawi","+265"],["MZ","Mozambique","+258"],["BW","Botswana","+267"],["NA","Namibia","+264"],["MU","Mauritius","+230"],["HK","Hong Kong","+852"],["TW","Taiwan","+886"]];
+
 export default function AuthPage({ mode = 'login' }) {
   const { login: ctxLogin, navigate } = useApp()
   const [isLogin, setIsLogin] = useState(mode === 'login')
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
+  const [countryCode, setCountryCode] = useState('+254')
   const [goal, setGoal] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -40,6 +44,11 @@ export default function AuthPage({ mode = 'login' }) {
         setError('The passwords do not match.')
         return
       }
+      const localPhone = phone.replace(/\D/g, '').replace(/^0+/, '')
+      if (localPhone.length < 4 || localPhone.length > 14 || countryCode.replace(/\D/g, '').length + localPhone.length > 15) {
+        setError('Enter a valid phone number for the selected country.')
+        return
+      }
       if (!adult) {
         setError('Registration is available only to people who are 18 or older. Do not confirm this if it is not true.')
         return
@@ -55,7 +64,7 @@ export default function AuthPage({ mode = 'login' }) {
             email: email.trim(),
             password,
             adult,
-            phone: phone.trim(),
+            phone: countryCode + phone.replace(/\D/g, '').replace(/^0+/, ''),
             goal: goal.trim(),
             alerts,
           })
@@ -116,10 +125,22 @@ export default function AuthPage({ mode = 'login' }) {
                   required minLength={2} maxLength={60} style={inputStyle} />
               </div>
               <div>
-                <label style={labelStyle}>M-Pesa Phone Number</label>
-                <input type="tel" autoComplete="tel" value={phone}
-                  onChange={e => setPhone(e.target.value)} placeholder="07XXXXXXXX or 2547XXXXXXXX"
-                  required style={inputStyle} />
+                <label style={labelStyle}>WhatsApp / Contact Phone Number</label>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <select aria-label="Country calling code" value={countryCode}
+                    onChange={e => setCountryCode(e.target.value)}
+                    style={{ ...inputStyle, width: '43%', minWidth: 132, padding: '12px 8px' }}>
+                    {countryCodes.map(([iso, country, dial], index) => (
+                      <option key={iso + index} value={dial}>{country} ({dial})</option>
+                    ))}
+                  </select>
+                  <input type="tel" autoComplete="tel-national" value={phone}
+                    onChange={e => setPhone(e.target.value)} placeholder="Your phone number"
+                    required inputMode="tel" style={{ ...inputStyle, flex: 1, minWidth: 0 }} />
+                </div>
+                <p style={{ fontSize: 11, color: '#64748b', marginTop: 6 }}>
+                  Select your country. Your number will be saved with its international calling code.
+                </p>
               </div>
             </>
           )}
