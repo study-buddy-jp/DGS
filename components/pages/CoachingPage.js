@@ -116,7 +116,7 @@ export default function CoachingPage() {
                       <div style={{ fontSize: 15, fontWeight: 700, color: '#f1f5f9' }}>{s.name}</div>
                       <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 2 }}>{s.desc}</div>
                     </div>
-                    <div style={{ fontSize: 18, fontWeight: 800, color: '#2563eb', flexShrink: 0, marginLeft: 12 }}>{'$' + s.priceUsd.toFixed(2)}</div>
+                    <div style={{ fontSize: 18, fontWeight: 800, color: '#2563eb', flexShrink: 0, marginLeft: 12 }}>{'</div>
                   </div>
                 </div>
               ))}
@@ -127,7 +127,7 @@ export default function CoachingPage() {
             <>
               <div style={{ background: '#1e3a8a22', border: '1px solid #2563eb55', borderRadius: 12, padding: '12px 14px', marginBottom: 20, display: 'flex', justifyContent: 'space-between' }}>
                 <span style={{ color: '#93c5fd', fontWeight: 600, fontSize: 14 }}>{slot?.name}</span>
-                <span style={{ color: '#2563eb', fontWeight: 800 }}>{'
+                <span style={{ color: '#2563eb', fontWeight: 800 }}>{slot ? '</span>
               </div>
               {error && <div style={{ background: '#450a0a', color: '#fca5a5', borderRadius: 10, padding: '10px 14px', marginBottom: 14, fontSize: 13 }}>{error}</div>}
               {[
@@ -190,7 +190,7 @@ export default function CoachingPage() {
             <>
               <div style={{ background: '#1e3a8a22', border: '1px solid #2563eb55', borderRadius: 12, padding: '12px 14px', marginBottom: 20, display: 'flex', justifyContent: 'space-between' }}>
                 <span style={{ color: '#93c5fd', fontWeight: 600, fontSize: 14 }}>{slot?.name}</span>
-                <span style={{ color: '#2563eb', fontWeight: 800 }}>{slot ? `${slot.priceUsd.toFixed(2)}` : ''}</span>
+                <span style={{ color: '#2563eb', fontWeight: 800 }}>{slot ? formatKes(slot.price) : ''}</span>
               </div>
               {error && <div style={{ background: '#450a0a', color: '#fca5a5', borderRadius: 10, padding: '10px 14px', marginBottom: 14, fontSize: 13 }}>{error}</div>}
               {[
@@ -213,7 +213,7 @@ export default function CoachingPage() {
             <>
               <div style={{ background: '#1e3a8a22', border: '1px solid #2563eb55', borderRadius: 12, padding: '12px 14px', marginBottom: 20, display: 'flex', justifyContent: 'space-between' }}>
                 <span style={{ color: '#93c5fd', fontWeight: 600, fontSize: 14 }}>{slot?.name}</span>
-                <span style={{ color: '#2563eb', fontWeight: 800 }}>{slot ? `${slot.priceUsd.toFixed(2)}` : ''}</span>
+                <span style={{ color: '#2563eb', fontWeight: 800 }}>{slot?.price}</span>
               </div>
               {error && <div style={{ background: '#450a0a', color: '#fca5a5', borderRadius: 10, padding: '10px 14px', marginBottom: 14, fontSize: 13 }}>{error}</div>}
               <div style={{ marginBottom: 14 }}>
@@ -265,7 +265,7 @@ export default function CoachingPage() {
             <>
               <div style={{ background: '#1e3a8a22', border: '1px solid #2563eb55', borderRadius: 12, padding: '12px 14px', marginBottom: 20, display: 'flex', justifyContent: 'space-between' }}>
                 <span style={{ color: '#93c5fd', fontWeight: 600, fontSize: 14 }}>{slot?.name}</span>
-                <span style={{ color: '#2563eb', fontWeight: 800 }}>{slot ? `${slot.priceUsd.toFixed(2)}` : ''}</span>
+                <span style={{ color: '#2563eb', fontWeight: 800 }}>{slot?.price}</span>
               </div>
               {error && <div style={{ background: '#450a0a', color: '#fca5a5', borderRadius: 10, padding: '10px 14px', marginBottom: 14, fontSize: 13 }}>{error}</div>}
               <div style={{ marginBottom: 14 }}>
@@ -305,7 +305,7 @@ export default function CoachingPage() {
             <>
               <div style={{ background: '#1e3a8a22', border: '1px solid #2563eb55', borderRadius: 12, padding: '12px 14px', marginBottom: 20, display: 'flex', justifyContent: 'space-between' }}>
                 <span style={{ color: '#93c5fd', fontWeight: 600, fontSize: 14 }}>{slot?.name}</span>
-                <span style={{ color: '#2563eb', fontWeight: 800 }}>{slot ? `${slot.priceUsd.toFixed(2)}` : ''}</span>
+                <span style={{ color: '#2563eb', fontWeight: 800 }}>{slot ? formatKes(slot.price) : ''}</span>
               </div>
               {error && <div style={{ background: '#450a0a', color: '#fca5a5', borderRadius: 10, padding: '10px 14px', marginBottom: 14, fontSize: 13 }}>{error}</div>}
               {[
@@ -328,444 +328,7 @@ export default function CoachingPage() {
             <>
               <div style={{ background: '#1e3a8a22', border: '1px solid #2563eb55', borderRadius: 12, padding: '12px 14px', marginBottom: 20, display: 'flex', justifyContent: 'space-between' }}>
                 <span style={{ color: '#93c5fd', fontWeight: 600, fontSize: 14 }}>{slot?.name}</span>
-                <span style={{ color: '#2563eb', fontWeight: 800 }}>{slot ? `${slot.priceUsd.toFixed(2)}` : ''}</span>
-              </div>
-              {error && <div style={{ background: '#450a0a', color: '#fca5a5', borderRadius: 10, padding: '10px 14px', marginBottom: 14, fontSize: 13 }}>{error}</div>}
-              <div style={{ marginBottom: 14 }}>
-                <label style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600 }}>M-Pesa Number</label>
-                <input value={phone} onChange={e => setPhone(e.target.value)} placeholder="07XXXXXXXX" style={{ width: '100%', marginTop: 6, background: '#1e293b', border: '1px solid #334155', borderRadius: 10, padding: '12px 14px', color: '#f1f5f9', fontSize: 14, boxSizing: 'border-box', outline: 'none' }} />
-              </div>
-              <button onClick={payMpesa} disabled={loading} style={{ width: '100%', background: '#16a34a', color: '#fff', fontWeight: 800, padding: '15px', borderRadius: 14, border: 'none', cursor: 'pointer', fontSize: 15, marginBottom: 10 }}>
-                {loading ? 'Processing…' : '💚 Pay via M-Pesa'}
-              </button>
-              <button onClick={payCard} disabled={loading} style={{ width: '100%', background: '#1e293b', color: '#94a3b8', fontWeight: 700, padding: '15px', borderRadius: 14, border: '1px solid #334155', cursor: 'pointer', fontSize: 14 }}>
-                💳 Pay via Card
-              </button>
-            </>
-          )}
-
-          {step === 'confirm' && (
-            <div style={{ textAlign: 'center', padding: '48px 0' }}>
-              <div style={{ fontSize: 56, marginBottom: 16 }}>📱</div>
-              <h2 style={{ fontSize: 20, fontWeight: 800, color: '#f1f5f9', marginBottom: 8 }}>Almost done!</h2>
-              <p style={{ fontSize: 13, color: '#64748b', marginBottom: 24 }}>Enter your M-Pesa PIN. We'll confirm your session time via email within 24 hours.</p>
-              <button onClick={() => { setStep('pick'); setTab('bookings') }} style={{ background: '#2563eb', color: '#fff', fontWeight: 700, padding: '14px 28px', borderRadius: 14, border: 'none', cursor: 'pointer', fontSize: 14 }}>View My Bookings →</button>
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  )
-}
- + slot.priceUsd.toFixed(2) : ''}</span>
-              </div>
-              {error && <div style={{ background: '#450a0a', color: '#fca5a5', borderRadius: 10, padding: '10px 14px', marginBottom: 14, fontSize: 13 }}>{error}</div>}
-              <div style={{ marginBottom: 14 }}>
-                <label style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600 }}>M-Pesa Number</label>
-                <input value={phone} onChange={e => setPhone(e.target.value)} placeholder="07XXXXXXXX" style={{ width: '100%', marginTop: 6, background: '#1e293b', border: '1px solid #334155', borderRadius: 10, padding: '12px 14px', color: '#f1f5f9', fontSize: 14, boxSizing: 'border-box', outline: 'none' }} />
-              </div>
-              <button onClick={payMpesa} disabled={loading} style={{ width: '100%', background: '#16a34a', color: '#fff', fontWeight: 800, padding: '15px', borderRadius: 14, border: 'none', cursor: 'pointer', fontSize: 15, marginBottom: 10 }}>
-                {loading ? 'Processing…' : '💚 Pay via M-Pesa'}
-              </button>
-              <button onClick={payCard} disabled={loading} style={{ width: '100%', background: '#1e293b', color: '#94a3b8', fontWeight: 700, padding: '15px', borderRadius: 14, border: '1px solid #334155', cursor: 'pointer', fontSize: 14 }}>
-                💳 Pay via Card
-              </button>
-            </>
-          )}
-
-          {step === 'confirm' && (
-            <div style={{ textAlign: 'center', padding: '48px 0' }}>
-              <div style={{ fontSize: 56, marginBottom: 16 }}>📱</div>
-              <h2 style={{ fontSize: 20, fontWeight: 800, color: '#f1f5f9', marginBottom: 8 }}>Almost done!</h2>
-              <p style={{ fontSize: 13, color: '#64748b', marginBottom: 24 }}>Enter your M-Pesa PIN. We'll confirm your session time via email within 24 hours.</p>
-              <button onClick={() => { setStep('pick'); setTab('bookings') }} style={{ background: '#2563eb', color: '#fff', fontWeight: 700, padding: '14px 28px', borderRadius: 14, border: 'none', cursor: 'pointer', fontSize: 14 }}>View My Bookings →</button>
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  )
-}
- + s.priceUsd.toFixed(2)}</div>
-                  </div>
-                </div>
-              ))}
-            </>
-          )}
-
-          {step === 'details' && (
-            <>
-              <div style={{ background: '#1e3a8a22', border: '1px solid #2563eb55', borderRadius: 12, padding: '12px 14px', marginBottom: 20, display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: '#93c5fd', fontWeight: 600, fontSize: 14 }}>{slot?.name}</span>
-                <span style={{ color: '#2563eb', fontWeight: 800 }}>{slot ? `${slot.priceUsd.toFixed(2)}` : ''}</span>
-              </div>
-              {error && <div style={{ background: '#450a0a', color: '#fca5a5', borderRadius: 10, padding: '10px 14px', marginBottom: 14, fontSize: 13 }}>{error}</div>}
-              {[
-                { label: 'Your Name', key: 'name', placeholder: 'Full name' },
-                { label: 'Email', key: 'email', placeholder: 'you@email.com' },
-                { label: 'Topic / Goal', key: 'topic', placeholder: 'What do you want to achieve?' },
-                { label: 'Preferred Time', key: 'preferred_time', placeholder: 'e.g. Weekday evenings, Saturday morning' },
-              ].map(f => (
-                <div key={f.key} style={{ marginBottom: 14 }}>
-                  <label style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600 }}>{f.label}</label>
-                  <input value={form[f.key]} onChange={e => set(f.key, e.target.value)} placeholder={f.placeholder} style={{ width: '100%', marginTop: 6, background: '#1e293b', border: '1px solid #334155', borderRadius: 10, padding: '12px 14px', color: '#f1f5f9', fontSize: 14, boxSizing: 'border-box', outline: 'none' }} />
-                </div>
-              ))}
-              <button onClick={() => setStep('pay')} style={{ width: '100%', background: '#2563eb', color: '#fff', fontWeight: 800, padding: '15px', borderRadius: 14, border: 'none', cursor: 'pointer', fontSize: 15 }}>Continue to Payment →</button>
-              <button onClick={() => setStep('pick')} style={{ width: '100%', background: 'none', color: '#64748b', fontWeight: 600, padding: '12px', borderRadius: 14, border: 'none', cursor: 'pointer', fontSize: 13, marginTop: 8 }}>← Back</button>
-            </>
-          )}
-
-          {step === 'pay' && (
-            <>
-              <div style={{ background: '#1e3a8a22', border: '1px solid #2563eb55', borderRadius: 12, padding: '12px 14px', marginBottom: 20, display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: '#93c5fd', fontWeight: 600, fontSize: 14 }}>{slot?.name}</span>
-                <span style={{ color: '#2563eb', fontWeight: 800 }}>{slot ? `${slot.priceUsd.toFixed(2)}` : ''}</span>
-              </div>
-              {error && <div style={{ background: '#450a0a', color: '#fca5a5', borderRadius: 10, padding: '10px 14px', marginBottom: 14, fontSize: 13 }}>{error}</div>}
-              <div style={{ marginBottom: 14 }}>
-                <label style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600 }}>M-Pesa Number</label>
-                <input value={phone} onChange={e => setPhone(e.target.value)} placeholder="07XXXXXXXX" style={{ width: '100%', marginTop: 6, background: '#1e293b', border: '1px solid #334155', borderRadius: 10, padding: '12px 14px', color: '#f1f5f9', fontSize: 14, boxSizing: 'border-box', outline: 'none' }} />
-              </div>
-              <button onClick={payMpesa} disabled={loading} style={{ width: '100%', background: '#16a34a', color: '#fff', fontWeight: 800, padding: '15px', borderRadius: 14, border: 'none', cursor: 'pointer', fontSize: 15, marginBottom: 10 }}>
-                {loading ? 'Processing…' : '💚 Pay via M-Pesa'}
-              </button>
-              <button onClick={payCard} disabled={loading} style={{ width: '100%', background: '#1e293b', color: '#94a3b8', fontWeight: 700, padding: '15px', borderRadius: 14, border: '1px solid #334155', cursor: 'pointer', fontSize: 14 }}>
-                💳 Pay via Card
-              </button>
-            </>
-          )}
-
-          {step === 'confirm' && (
-            <div style={{ textAlign: 'center', padding: '48px 0' }}>
-              <div style={{ fontSize: 56, marginBottom: 16 }}>📱</div>
-              <h2 style={{ fontSize: 20, fontWeight: 800, color: '#f1f5f9', marginBottom: 8 }}>Almost done!</h2>
-              <p style={{ fontSize: 13, color: '#64748b', marginBottom: 24 }}>Enter your M-Pesa PIN. We'll confirm your session time via email within 24 hours.</p>
-              <button onClick={() => { setStep('pick'); setTab('bookings') }} style={{ background: '#2563eb', color: '#fff', fontWeight: 700, padding: '14px 28px', borderRadius: 14, border: 'none', cursor: 'pointer', fontSize: 14 }}>View My Bookings →</button>
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  )
-}
- + slot.priceUsd.toFixed(2) : ''}</span>
-              </div>
-              {error && <div style={{ background: '#450a0a', color: '#fca5a5', borderRadius: 10, padding: '10px 14px', marginBottom: 14, fontSize: 13 }}>{error}</div>}
-              {[
-                { label: 'Your Name', key: 'name', placeholder: 'Full name' },
-                { label: 'Email', key: 'email', placeholder: 'you@email.com' },
-                { label: 'Topic / Goal', key: 'topic', placeholder: 'What do you want to achieve?' },
-                { label: 'Preferred Time', key: 'preferred_time', placeholder: 'e.g. Weekday evenings, Saturday morning' },
-              ].map(f => (
-                <div key={f.key} style={{ marginBottom: 14 }}>
-                  <label style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600 }}>{f.label}</label>
-                  <input value={form[f.key]} onChange={e => set(f.key, e.target.value)} placeholder={f.placeholder} style={{ width: '100%', marginTop: 6, background: '#1e293b', border: '1px solid #334155', borderRadius: 10, padding: '12px 14px', color: '#f1f5f9', fontSize: 14, boxSizing: 'border-box', outline: 'none' }} />
-                </div>
-              ))}
-              <button onClick={() => setStep('pay')} style={{ width: '100%', background: '#2563eb', color: '#fff', fontWeight: 800, padding: '15px', borderRadius: 14, border: 'none', cursor: 'pointer', fontSize: 15 }}>Continue to Payment →</button>
-              <button onClick={() => setStep('pick')} style={{ width: '100%', background: 'none', color: '#64748b', fontWeight: 600, padding: '12px', borderRadius: 14, border: 'none', cursor: 'pointer', fontSize: 13, marginTop: 8 }}>← Back</button>
-            </>
-          )}
-
-          {step === 'pay' && (
-            <>
-              <div style={{ background: '#1e3a8a22', border: '1px solid #2563eb55', borderRadius: 12, padding: '12px 14px', marginBottom: 20, display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: '#93c5fd', fontWeight: 600, fontSize: 14 }}>{slot?.name}</span>
-                <span style={{ color: '#2563eb', fontWeight: 800 }}>{slot ? `${slot.priceUsd.toFixed(2)}` : ''}</span>
-              </div>
-              {error && <div style={{ background: '#450a0a', color: '#fca5a5', borderRadius: 10, padding: '10px 14px', marginBottom: 14, fontSize: 13 }}>{error}</div>}
-              <div style={{ marginBottom: 14 }}>
-                <label style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600 }}>M-Pesa Number</label>
-                <input value={phone} onChange={e => setPhone(e.target.value)} placeholder="07XXXXXXXX" style={{ width: '100%', marginTop: 6, background: '#1e293b', border: '1px solid #334155', borderRadius: 10, padding: '12px 14px', color: '#f1f5f9', fontSize: 14, boxSizing: 'border-box', outline: 'none' }} />
-              </div>
-              <button onClick={payMpesa} disabled={loading} style={{ width: '100%', background: '#16a34a', color: '#fff', fontWeight: 800, padding: '15px', borderRadius: 14, border: 'none', cursor: 'pointer', fontSize: 15, marginBottom: 10 }}>
-                {loading ? 'Processing…' : '💚 Pay via M-Pesa'}
-              </button>
-              <button onClick={payCard} disabled={loading} style={{ width: '100%', background: '#1e293b', color: '#94a3b8', fontWeight: 700, padding: '15px', borderRadius: 14, border: '1px solid #334155', cursor: 'pointer', fontSize: 14 }}>
-                💳 Pay via Card
-              </button>
-            </>
-          )}
-
-          {step === 'confirm' && (
-            <div style={{ textAlign: 'center', padding: '48px 0' }}>
-              <div style={{ fontSize: 56, marginBottom: 16 }}>📱</div>
-              <h2 style={{ fontSize: 20, fontWeight: 800, color: '#f1f5f9', marginBottom: 8 }}>Almost done!</h2>
-              <p style={{ fontSize: 13, color: '#64748b', marginBottom: 24 }}>Enter your M-Pesa PIN. We'll confirm your session time via email within 24 hours.</p>
-              <button onClick={() => { setStep('pick'); setTab('bookings') }} style={{ background: '#2563eb', color: '#fff', fontWeight: 700, padding: '14px 28px', borderRadius: 14, border: 'none', cursor: 'pointer', fontSize: 14 }}>View My Bookings →</button>
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  )
-}
- + s.priceUsd.toFixed(2)}</div>
-                  </div>
-                </div>
-              ))}
-            </>
-          )}
-
-          {step === 'details' && (
-            <>
-              <div style={{ background: '#1e3a8a22', border: '1px solid #2563eb55', borderRadius: 12, padding: '12px 14px', marginBottom: 20, display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: '#93c5fd', fontWeight: 600, fontSize: 14 }}>{slot?.name}</span>
-                <span style={{ color: '#2563eb', fontWeight: 800 }}>{slot ? `${slot.priceUsd.toFixed(2)}` : ''}</span>
-              </div>
-              {error && <div style={{ background: '#450a0a', color: '#fca5a5', borderRadius: 10, padding: '10px 14px', marginBottom: 14, fontSize: 13 }}>{error}</div>}
-              {[
-                { label: 'Your Name', key: 'name', placeholder: 'Full name' },
-                { label: 'Email', key: 'email', placeholder: 'you@email.com' },
-                { label: 'Topic / Goal', key: 'topic', placeholder: 'What do you want to achieve?' },
-                { label: 'Preferred Time', key: 'preferred_time', placeholder: 'e.g. Weekday evenings, Saturday morning' },
-              ].map(f => (
-                <div key={f.key} style={{ marginBottom: 14 }}>
-                  <label style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600 }}>{f.label}</label>
-                  <input value={form[f.key]} onChange={e => set(f.key, e.target.value)} placeholder={f.placeholder} style={{ width: '100%', marginTop: 6, background: '#1e293b', border: '1px solid #334155', borderRadius: 10, padding: '12px 14px', color: '#f1f5f9', fontSize: 14, boxSizing: 'border-box', outline: 'none' }} />
-                </div>
-              ))}
-              <button onClick={() => setStep('pay')} style={{ width: '100%', background: '#2563eb', color: '#fff', fontWeight: 800, padding: '15px', borderRadius: 14, border: 'none', cursor: 'pointer', fontSize: 15 }}>Continue to Payment →</button>
-              <button onClick={() => setStep('pick')} style={{ width: '100%', background: 'none', color: '#64748b', fontWeight: 600, padding: '12px', borderRadius: 14, border: 'none', cursor: 'pointer', fontSize: 13, marginTop: 8 }}>← Back</button>
-            </>
-          )}
-
-          {step === 'pay' && (
-            <>
-              <div style={{ background: '#1e3a8a22', border: '1px solid #2563eb55', borderRadius: 12, padding: '12px 14px', marginBottom: 20, display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: '#93c5fd', fontWeight: 600, fontSize: 14 }}>{slot?.name}</span>
-                <span style={{ color: '#2563eb', fontWeight: 800 }}>{slot ? `${slot.priceUsd.toFixed(2)}` : ''}</span>
-              </div>
-              {error && <div style={{ background: '#450a0a', color: '#fca5a5', borderRadius: 10, padding: '10px 14px', marginBottom: 14, fontSize: 13 }}>{error}</div>}
-              <div style={{ marginBottom: 14 }}>
-                <label style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600 }}>M-Pesa Number</label>
-                <input value={phone} onChange={e => setPhone(e.target.value)} placeholder="07XXXXXXXX" style={{ width: '100%', marginTop: 6, background: '#1e293b', border: '1px solid #334155', borderRadius: 10, padding: '12px 14px', color: '#f1f5f9', fontSize: 14, boxSizing: 'border-box', outline: 'none' }} />
-              </div>
-              <button onClick={payMpesa} disabled={loading} style={{ width: '100%', background: '#16a34a', color: '#fff', fontWeight: 800, padding: '15px', borderRadius: 14, border: 'none', cursor: 'pointer', fontSize: 15, marginBottom: 10 }}>
-                {loading ? 'Processing…' : '💚 Pay via M-Pesa'}
-              </button>
-              <button onClick={payCard} disabled={loading} style={{ width: '100%', background: '#1e293b', color: '#94a3b8', fontWeight: 700, padding: '15px', borderRadius: 14, border: '1px solid #334155', cursor: 'pointer', fontSize: 14 }}>
-                💳 Pay via Card
-              </button>
-            </>
-          )}
-
-          {step === 'confirm' && (
-            <div style={{ textAlign: 'center', padding: '48px 0' }}>
-              <div style={{ fontSize: 56, marginBottom: 16 }}>📱</div>
-              <h2 style={{ fontSize: 20, fontWeight: 800, color: '#f1f5f9', marginBottom: 8 }}>Almost done!</h2>
-              <p style={{ fontSize: 13, color: '#64748b', marginBottom: 24 }}>Enter your M-Pesa PIN. We'll confirm your session time via email within 24 hours.</p>
-              <button onClick={() => { setStep('pick'); setTab('bookings') }} style={{ background: '#2563eb', color: '#fff', fontWeight: 700, padding: '14px 28px', borderRadius: 14, border: 'none', cursor: 'pointer', fontSize: 14 }}>View My Bookings →</button>
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  )
-}
- + slot.priceUsd.toFixed(2)}</span>
-              </div>
-              {error && <div style={{ background: '#450a0a', color: '#fca5a5', borderRadius: 10, padding: '10px 14px', marginBottom: 14, fontSize: 13 }}>{error}</div>}
-              {[
-                { label: 'Your Name', key: 'name', placeholder: 'Full name' },
-                { label: 'Email', key: 'email', placeholder: 'you@email.com' },
-                { label: 'Topic / Goal', key: 'topic', placeholder: 'What do you want to achieve?' },
-                { label: 'Preferred Time', key: 'preferred_time', placeholder: 'e.g. Weekday evenings, Saturday morning' },
-              ].map(f => (
-                <div key={f.key} style={{ marginBottom: 14 }}>
-                  <label style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600 }}>{f.label}</label>
-                  <input value={form[f.key]} onChange={e => set(f.key, e.target.value)} placeholder={f.placeholder} style={{ width: '100%', marginTop: 6, background: '#1e293b', border: '1px solid #334155', borderRadius: 10, padding: '12px 14px', color: '#f1f5f9', fontSize: 14, boxSizing: 'border-box', outline: 'none' }} />
-                </div>
-              ))}
-              <button onClick={() => setStep('pay')} style={{ width: '100%', background: '#2563eb', color: '#fff', fontWeight: 800, padding: '15px', borderRadius: 14, border: 'none', cursor: 'pointer', fontSize: 15 }}>Continue to Payment →</button>
-              <button onClick={() => setStep('pick')} style={{ width: '100%', background: 'none', color: '#64748b', fontWeight: 600, padding: '12px', borderRadius: 14, border: 'none', cursor: 'pointer', fontSize: 13, marginTop: 8 }}>← Back</button>
-            </>
-          )}
-
-          {step === 'pay' && (
-            <>
-              <div style={{ background: '#1e3a8a22', border: '1px solid #2563eb55', borderRadius: 12, padding: '12px 14px', marginBottom: 20, display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: '#93c5fd', fontWeight: 600, fontSize: 14 }}>{slot?.name}</span>
-                <span style={{ color: '#2563eb', fontWeight: 800 }}>{slot ? '</span>
-              </div>
-              {error && <div style={{ background: '#450a0a', color: '#fca5a5', borderRadius: 10, padding: '10px 14px', marginBottom: 14, fontSize: 13 }}>{error}</div>}
-              <div style={{ marginBottom: 14 }}>
-                <label style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600 }}>M-Pesa Number</label>
-                <input value={phone} onChange={e => setPhone(e.target.value)} placeholder="07XXXXXXXX" style={{ width: '100%', marginTop: 6, background: '#1e293b', border: '1px solid #334155', borderRadius: 10, padding: '12px 14px', color: '#f1f5f9', fontSize: 14, boxSizing: 'border-box', outline: 'none' }} />
-              </div>
-              <button onClick={payMpesa} disabled={loading} style={{ width: '100%', background: '#16a34a', color: '#fff', fontWeight: 800, padding: '15px', borderRadius: 14, border: 'none', cursor: 'pointer', fontSize: 15, marginBottom: 10 }}>
-                {loading ? 'Processing…' : '💚 Pay via M-Pesa'}
-              </button>
-              <button onClick={payCard} disabled={loading} style={{ width: '100%', background: '#1e293b', color: '#94a3b8', fontWeight: 700, padding: '15px', borderRadius: 14, border: '1px solid #334155', cursor: 'pointer', fontSize: 14 }}>
-                💳 Pay via Card
-              </button>
-            </>
-          )}
-
-          {step === 'confirm' && (
-            <div style={{ textAlign: 'center', padding: '48px 0' }}>
-              <div style={{ fontSize: 56, marginBottom: 16 }}>📱</div>
-              <h2 style={{ fontSize: 20, fontWeight: 800, color: '#f1f5f9', marginBottom: 8 }}>Almost done!</h2>
-              <p style={{ fontSize: 13, color: '#64748b', marginBottom: 24 }}>Enter your M-Pesa PIN. We'll confirm your session time via email within 24 hours.</p>
-              <button onClick={() => { setStep('pick'); setTab('bookings') }} style={{ background: '#2563eb', color: '#fff', fontWeight: 700, padding: '14px 28px', borderRadius: 14, border: 'none', cursor: 'pointer', fontSize: 14 }}>View My Bookings →</button>
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  )
-}
- + s.priceUsd.toFixed(2)}</div>
-                  </div>
-                </div>
-              ))}
-            </>
-          )}
-
-          {step === 'details' && (
-            <>
-              <div style={{ background: '#1e3a8a22', border: '1px solid #2563eb55', borderRadius: 12, padding: '12px 14px', marginBottom: 20, display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: '#93c5fd', fontWeight: 600, fontSize: 14 }}>{slot?.name}</span>
-                <span style={{ color: '#2563eb', fontWeight: 800 }}>{slot ? `${slot.priceUsd.toFixed(2)}` : ''}</span>
-              </div>
-              {error && <div style={{ background: '#450a0a', color: '#fca5a5', borderRadius: 10, padding: '10px 14px', marginBottom: 14, fontSize: 13 }}>{error}</div>}
-              {[
-                { label: 'Your Name', key: 'name', placeholder: 'Full name' },
-                { label: 'Email', key: 'email', placeholder: 'you@email.com' },
-                { label: 'Topic / Goal', key: 'topic', placeholder: 'What do you want to achieve?' },
-                { label: 'Preferred Time', key: 'preferred_time', placeholder: 'e.g. Weekday evenings, Saturday morning' },
-              ].map(f => (
-                <div key={f.key} style={{ marginBottom: 14 }}>
-                  <label style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600 }}>{f.label}</label>
-                  <input value={form[f.key]} onChange={e => set(f.key, e.target.value)} placeholder={f.placeholder} style={{ width: '100%', marginTop: 6, background: '#1e293b', border: '1px solid #334155', borderRadius: 10, padding: '12px 14px', color: '#f1f5f9', fontSize: 14, boxSizing: 'border-box', outline: 'none' }} />
-                </div>
-              ))}
-              <button onClick={() => setStep('pay')} style={{ width: '100%', background: '#2563eb', color: '#fff', fontWeight: 800, padding: '15px', borderRadius: 14, border: 'none', cursor: 'pointer', fontSize: 15 }}>Continue to Payment →</button>
-              <button onClick={() => setStep('pick')} style={{ width: '100%', background: 'none', color: '#64748b', fontWeight: 600, padding: '12px', borderRadius: 14, border: 'none', cursor: 'pointer', fontSize: 13, marginTop: 8 }}>← Back</button>
-            </>
-          )}
-
-          {step === 'pay' && (
-            <>
-              <div style={{ background: '#1e3a8a22', border: '1px solid #2563eb55', borderRadius: 12, padding: '12px 14px', marginBottom: 20, display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: '#93c5fd', fontWeight: 600, fontSize: 14 }}>{slot?.name}</span>
-                <span style={{ color: '#2563eb', fontWeight: 800 }}>{slot ? `${slot.priceUsd.toFixed(2)}` : ''}</span>
-              </div>
-              {error && <div style={{ background: '#450a0a', color: '#fca5a5', borderRadius: 10, padding: '10px 14px', marginBottom: 14, fontSize: 13 }}>{error}</div>}
-              <div style={{ marginBottom: 14 }}>
-                <label style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600 }}>M-Pesa Number</label>
-                <input value={phone} onChange={e => setPhone(e.target.value)} placeholder="07XXXXXXXX" style={{ width: '100%', marginTop: 6, background: '#1e293b', border: '1px solid #334155', borderRadius: 10, padding: '12px 14px', color: '#f1f5f9', fontSize: 14, boxSizing: 'border-box', outline: 'none' }} />
-              </div>
-              <button onClick={payMpesa} disabled={loading} style={{ width: '100%', background: '#16a34a', color: '#fff', fontWeight: 800, padding: '15px', borderRadius: 14, border: 'none', cursor: 'pointer', fontSize: 15, marginBottom: 10 }}>
-                {loading ? 'Processing…' : '💚 Pay via M-Pesa'}
-              </button>
-              <button onClick={payCard} disabled={loading} style={{ width: '100%', background: '#1e293b', color: '#94a3b8', fontWeight: 700, padding: '15px', borderRadius: 14, border: '1px solid #334155', cursor: 'pointer', fontSize: 14 }}>
-                💳 Pay via Card
-              </button>
-            </>
-          )}
-
-          {step === 'confirm' && (
-            <div style={{ textAlign: 'center', padding: '48px 0' }}>
-              <div style={{ fontSize: 56, marginBottom: 16 }}>📱</div>
-              <h2 style={{ fontSize: 20, fontWeight: 800, color: '#f1f5f9', marginBottom: 8 }}>Almost done!</h2>
-              <p style={{ fontSize: 13, color: '#64748b', marginBottom: 24 }}>Enter your M-Pesa PIN. We'll confirm your session time via email within 24 hours.</p>
-              <button onClick={() => { setStep('pick'); setTab('bookings') }} style={{ background: '#2563eb', color: '#fff', fontWeight: 700, padding: '14px 28px', borderRadius: 14, border: 'none', cursor: 'pointer', fontSize: 14 }}>View My Bookings →</button>
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  )
-}
- + slot.priceUsd.toFixed(2) : ''}</span>
-              </div>
-              {error && <div style={{ background: '#450a0a', color: '#fca5a5', borderRadius: 10, padding: '10px 14px', marginBottom: 14, fontSize: 13 }}>{error}</div>}
-              {[
-                { label: 'Your Name', key: 'name', placeholder: 'Full name' },
-                { label: 'Email', key: 'email', placeholder: 'you@email.com' },
-                { label: 'Topic / Goal', key: 'topic', placeholder: 'What do you want to achieve?' },
-                { label: 'Preferred Time', key: 'preferred_time', placeholder: 'e.g. Weekday evenings, Saturday morning' },
-              ].map(f => (
-                <div key={f.key} style={{ marginBottom: 14 }}>
-                  <label style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600 }}>{f.label}</label>
-                  <input value={form[f.key]} onChange={e => set(f.key, e.target.value)} placeholder={f.placeholder} style={{ width: '100%', marginTop: 6, background: '#1e293b', border: '1px solid #334155', borderRadius: 10, padding: '12px 14px', color: '#f1f5f9', fontSize: 14, boxSizing: 'border-box', outline: 'none' }} />
-                </div>
-              ))}
-              <button onClick={() => setStep('pay')} style={{ width: '100%', background: '#2563eb', color: '#fff', fontWeight: 800, padding: '15px', borderRadius: 14, border: 'none', cursor: 'pointer', fontSize: 15 }}>Continue to Payment →</button>
-              <button onClick={() => setStep('pick')} style={{ width: '100%', background: 'none', color: '#64748b', fontWeight: 600, padding: '12px', borderRadius: 14, border: 'none', cursor: 'pointer', fontSize: 13, marginTop: 8 }}>← Back</button>
-            </>
-          )}
-
-          {step === 'pay' && (
-            <>
-              <div style={{ background: '#1e3a8a22', border: '1px solid #2563eb55', borderRadius: 12, padding: '12px 14px', marginBottom: 20, display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: '#93c5fd', fontWeight: 600, fontSize: 14 }}>{slot?.name}</span>
-                <span style={{ color: '#2563eb', fontWeight: 800 }}>{slot ? `${slot.priceUsd.toFixed(2)}` : ''}</span>
-              </div>
-              {error && <div style={{ background: '#450a0a', color: '#fca5a5', borderRadius: 10, padding: '10px 14px', marginBottom: 14, fontSize: 13 }}>{error}</div>}
-              <div style={{ marginBottom: 14 }}>
-                <label style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600 }}>M-Pesa Number</label>
-                <input value={phone} onChange={e => setPhone(e.target.value)} placeholder="07XXXXXXXX" style={{ width: '100%', marginTop: 6, background: '#1e293b', border: '1px solid #334155', borderRadius: 10, padding: '12px 14px', color: '#f1f5f9', fontSize: 14, boxSizing: 'border-box', outline: 'none' }} />
-              </div>
-              <button onClick={payMpesa} disabled={loading} style={{ width: '100%', background: '#16a34a', color: '#fff', fontWeight: 800, padding: '15px', borderRadius: 14, border: 'none', cursor: 'pointer', fontSize: 15, marginBottom: 10 }}>
-                {loading ? 'Processing…' : '💚 Pay via M-Pesa'}
-              </button>
-              <button onClick={payCard} disabled={loading} style={{ width: '100%', background: '#1e293b', color: '#94a3b8', fontWeight: 700, padding: '15px', borderRadius: 14, border: '1px solid #334155', cursor: 'pointer', fontSize: 14 }}>
-                💳 Pay via Card
-              </button>
-            </>
-          )}
-
-          {step === 'confirm' && (
-            <div style={{ textAlign: 'center', padding: '48px 0' }}>
-              <div style={{ fontSize: 56, marginBottom: 16 }}>📱</div>
-              <h2 style={{ fontSize: 20, fontWeight: 800, color: '#f1f5f9', marginBottom: 8 }}>Almost done!</h2>
-              <p style={{ fontSize: 13, color: '#64748b', marginBottom: 24 }}>Enter your M-Pesa PIN. We'll confirm your session time via email within 24 hours.</p>
-              <button onClick={() => { setStep('pick'); setTab('bookings') }} style={{ background: '#2563eb', color: '#fff', fontWeight: 700, padding: '14px 28px', borderRadius: 14, border: 'none', cursor: 'pointer', fontSize: 14 }}>View My Bookings →</button>
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  )
-}
- + s.priceUsd.toFixed(2)}</div>
-                  </div>
-                </div>
-              ))}
-            </>
-          )}
-
-          {step === 'details' && (
-            <>
-              <div style={{ background: '#1e3a8a22', border: '1px solid #2563eb55', borderRadius: 12, padding: '12px 14px', marginBottom: 20, display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: '#93c5fd', fontWeight: 600, fontSize: 14 }}>{slot?.name}</span>
-                <span style={{ color: '#2563eb', fontWeight: 800 }}>{slot ? `${slot.priceUsd.toFixed(2)}` : ''}</span>
-              </div>
-              {error && <div style={{ background: '#450a0a', color: '#fca5a5', borderRadius: 10, padding: '10px 14px', marginBottom: 14, fontSize: 13 }}>{error}</div>}
-              {[
-                { label: 'Your Name', key: 'name', placeholder: 'Full name' },
-                { label: 'Email', key: 'email', placeholder: 'you@email.com' },
-                { label: 'Topic / Goal', key: 'topic', placeholder: 'What do you want to achieve?' },
-                { label: 'Preferred Time', key: 'preferred_time', placeholder: 'e.g. Weekday evenings, Saturday morning' },
-              ].map(f => (
-                <div key={f.key} style={{ marginBottom: 14 }}>
-                  <label style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600 }}>{f.label}</label>
-                  <input value={form[f.key]} onChange={e => set(f.key, e.target.value)} placeholder={f.placeholder} style={{ width: '100%', marginTop: 6, background: '#1e293b', border: '1px solid #334155', borderRadius: 10, padding: '12px 14px', color: '#f1f5f9', fontSize: 14, boxSizing: 'border-box', outline: 'none' }} />
-                </div>
-              ))}
-              <button onClick={() => setStep('pay')} style={{ width: '100%', background: '#2563eb', color: '#fff', fontWeight: 800, padding: '15px', borderRadius: 14, border: 'none', cursor: 'pointer', fontSize: 15 }}>Continue to Payment →</button>
-              <button onClick={() => setStep('pick')} style={{ width: '100%', background: 'none', color: '#64748b', fontWeight: 600, padding: '12px', borderRadius: 14, border: 'none', cursor: 'pointer', fontSize: 13, marginTop: 8 }}>← Back</button>
-            </>
-          )}
-
-          {step === 'pay' && (
-            <>
-              <div style={{ background: '#1e3a8a22', border: '1px solid #2563eb55', borderRadius: 12, padding: '12px 14px', marginBottom: 20, display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: '#93c5fd', fontWeight: 600, fontSize: 14 }}>{slot?.name}</span>
-                <span style={{ color: '#2563eb', fontWeight: 800 }}>{slot ? `${slot.priceUsd.toFixed(2)}` : ''}</span>
+                <span style={{ color: '#2563eb', fontWeight: 800 }}>{slot?.price}</span>
               </div>
               {error && <div style={{ background: '#450a0a', color: '#fca5a5', borderRadius: 10, padding: '10px 14px', marginBottom: 14, fontSize: 13 }}>{error}</div>}
               <div style={{ marginBottom: 14 }}>
@@ -834,7 +397,7 @@ export default function CoachingPage() {
             <>
               <div style={{ background: '#1e3a8a22', border: '1px solid #2563eb55', borderRadius: 12, padding: '12px 14px', marginBottom: 20, display: 'flex', justifyContent: 'space-between' }}>
                 <span style={{ color: '#93c5fd', fontWeight: 600, fontSize: 14 }}>{slot?.name}</span>
-                <span style={{ color: '#2563eb', fontWeight: 800 }}>{slot ? `${slot.priceUsd.toFixed(2)}` : ''}</span>
+                <span style={{ color: '#2563eb', fontWeight: 800 }}>{slot ? formatKes(slot.price) : ''}</span>
               </div>
               {error && <div style={{ background: '#450a0a', color: '#fca5a5', borderRadius: 10, padding: '10px 14px', marginBottom: 14, fontSize: 13 }}>{error}</div>}
               {[
@@ -857,7 +420,7 @@ export default function CoachingPage() {
             <>
               <div style={{ background: '#1e3a8a22', border: '1px solid #2563eb55', borderRadius: 12, padding: '12px 14px', marginBottom: 20, display: 'flex', justifyContent: 'space-between' }}>
                 <span style={{ color: '#93c5fd', fontWeight: 600, fontSize: 14 }}>{slot?.name}</span>
-                <span style={{ color: '#2563eb', fontWeight: 800 }}>{slot ? `${slot.priceUsd.toFixed(2)}` : ''}</span>
+                <span style={{ color: '#2563eb', fontWeight: 800 }}>{slot?.price}</span>
               </div>
               {error && <div style={{ background: '#450a0a', color: '#fca5a5', borderRadius: 10, padding: '10px 14px', marginBottom: 14, fontSize: 13 }}>{error}</div>}
               <div style={{ marginBottom: 14 }}>
@@ -909,7 +472,7 @@ export default function CoachingPage() {
             <>
               <div style={{ background: '#1e3a8a22', border: '1px solid #2563eb55', borderRadius: 12, padding: '12px 14px', marginBottom: 20, display: 'flex', justifyContent: 'space-between' }}>
                 <span style={{ color: '#93c5fd', fontWeight: 600, fontSize: 14 }}>{slot?.name}</span>
-                <span style={{ color: '#2563eb', fontWeight: 800 }}>{slot ? `${slot.priceUsd.toFixed(2)}` : ''}</span>
+                <span style={{ color: '#2563eb', fontWeight: 800 }}>{slot?.price}</span>
               </div>
               {error && <div style={{ background: '#450a0a', color: '#fca5a5', borderRadius: 10, padding: '10px 14px', marginBottom: 14, fontSize: 13 }}>{error}</div>}
               <div style={{ marginBottom: 14 }}>
@@ -949,7 +512,7 @@ export default function CoachingPage() {
             <>
               <div style={{ background: '#1e3a8a22', border: '1px solid #2563eb55', borderRadius: 12, padding: '12px 14px', marginBottom: 20, display: 'flex', justifyContent: 'space-between' }}>
                 <span style={{ color: '#93c5fd', fontWeight: 600, fontSize: 14 }}>{slot?.name}</span>
-                <span style={{ color: '#2563eb', fontWeight: 800 }}>{slot ? `${slot.priceUsd.toFixed(2)}` : ''}</span>
+                <span style={{ color: '#2563eb', fontWeight: 800 }}>{slot ? formatKes(slot.price) : ''}</span>
               </div>
               {error && <div style={{ background: '#450a0a', color: '#fca5a5', borderRadius: 10, padding: '10px 14px', marginBottom: 14, fontSize: 13 }}>{error}</div>}
               {[
@@ -972,7 +535,7 @@ export default function CoachingPage() {
             <>
               <div style={{ background: '#1e3a8a22', border: '1px solid #2563eb55', borderRadius: 12, padding: '12px 14px', marginBottom: 20, display: 'flex', justifyContent: 'space-between' }}>
                 <span style={{ color: '#93c5fd', fontWeight: 600, fontSize: 14 }}>{slot?.name}</span>
-                <span style={{ color: '#2563eb', fontWeight: 800 }}>{slot ? `${slot.priceUsd.toFixed(2)}` : ''}</span>
+                <span style={{ color: '#2563eb', fontWeight: 800 }}>{slot?.price}</span>
               </div>
               {error && <div style={{ background: '#450a0a', color: '#fca5a5', borderRadius: 10, padding: '10px 14px', marginBottom: 14, fontSize: 13 }}>{error}</div>}
               <div style={{ marginBottom: 14 }}>
