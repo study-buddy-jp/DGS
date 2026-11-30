@@ -11,7 +11,7 @@ const TOOLS = [
     badge: 'Popular',
     badgeColor: '#16a34a',
     price: 'From KES 500/mo',
-    page: 'chatbot',
+    page: 'chatbot_builder',
   },
   {
     id: 'cv',
