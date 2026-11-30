@@ -23,6 +23,7 @@ function catalogueRows(raw) {
 export default function ChatbotPage({ mode='builder' }) {
   const {user,navigate}=useApp()
   const [view,setView]=useState(mode==='my-bots'?'list':'builder')
+  const [builderFromBots,setBuilderFromBots]=useState(mode==='my-bots')
   const [bots,setBots]=useState([])
   const [bot,setBot]=useState(null)
   const [form,setForm]=useState({...EMPTY})
@@ -94,6 +95,7 @@ export default function ChatbotPage({ mode='builder' }) {
   }
   function newBot(){
     const params=new URLSearchParams(window.location.search);params.set('page','chatbot_builder');params.delete('bot')
+    setBuilderFromBots(true)
     navigate('chatbot_builder')
     window.history.replaceState({dgsPage:'chatbot_builder'},'',window.location.pathname+'?'+params.toString())
     setBot(null);setForm({...EMPTY});setPlan('starter');setView('builder');setNotice('');setError('')
@@ -105,9 +107,12 @@ export default function ChatbotPage({ mode='builder' }) {
     if(!result.ok){setError(result.error||'Could not save chatbot details.');return}
     const saved=result.chatbot||{...form,slug:result.slug,chat_url:result.chat_url,plan:form.plan}
     saved.slug=result.slug||saved.slug;saved.chat_url=result.chat_url||saved.chat_url
+    const params=new URLSearchParams(window.location.search);params.set('page','my_bots');params.set('bot',saved.slug)
+    navigate('my_bots');window.history.replaceState({dgsPage:'my_bots'},'',window.location.pathname+'?'+params.toString())
     setBot(saved);setView('dashboard');setEditing(false);setNotice(bot?'Business information updated.':'Your new chatbot workspace has been created.')
     const all=await loadBots();setBots(all||[])
-    await loadWorkspace(saved)
+    const fresh=(all||[]).find(x=>x.slug===saved.slug)||saved
+    await loadWorkspace(fresh)
   }
   async function subscribe(method){
     if(!bot)return
@@ -149,7 +154,7 @@ export default function ChatbotPage({ mode='builder' }) {
   </main>
 
   if(view==='builder')return <main style={{minHeight:'100vh',background:'#0f172a',color:'#f1f5f9',paddingBottom:100}}>
-    <header style={{padding:'26px 20px',background:'linear-gradient(120deg,#101c31,#172b49)',borderBottom:'1px solid #263b59'}}><button onClick={()=>mode==='my-bots'?setView('list'):navigate('tools')} style={{background:'none',border:0,color:'#93c5fd',padding:0,marginBottom:12}}>← {mode==='my-bots'?'My Bots':'Tools & Services'}</button><h1 style={{fontSize:27,fontWeight:900,margin:0}}>AI Chatbot Builder</h1><p style={muted}>A fresh setup template. Your existing bots are never loaded or changed here.</p></header>
+    <header style={{padding:'26px 20px',background:'linear-gradient(120deg,#101c31,#172b49)',borderBottom:'1px solid #263b59'}}><button onClick={()=>builderFromBots?(navigate('my_bots'),setView('list')):navigate('tools')} style={{background:'none',border:0,color:'#93c5fd',padding:0,marginBottom:12}}>← {mode==='my-bots'?'My Bots':'Tools & Services'}</button><h1 style={{fontSize:27,fontWeight:900,margin:0}}>AI Chatbot Builder</h1><p style={muted}>A fresh setup template. Your existing bots are never loaded or changed here.</p></header>
     <form onSubmit={save} style={{maxWidth:850,margin:'22px auto',padding:'0 16px'}}>
       {error&&<p role="alert" style={{background:'#450a0a',padding:12,borderRadius:9}}>{error}</p>}
       <section style={panel}><h2>Business details</h2>{input('business_name','Business name *','Your business name')}{input('description','Description, FAQs and policies','What does your business do?',true)}{input('products','Products/services and prices *','One per line: Product - KSh 500 | Pickup: Town | Stock: 10',true)}{input('hours','Working hours','Monday–Saturday, 8am–6pm')}{input('contact','WhatsApp contact *','+254…')}{input('language','Assistant language','English')}{input('payment_url','Payment / ordering link','https://…')}</section>
