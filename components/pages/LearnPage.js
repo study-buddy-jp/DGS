@@ -1,6 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { useApp } from '../../lib/context'
+import { formatKes } from '../../lib/currency'
 
 const GROUPS = {
   '💰 Money skills': ['Affiliate marketing', 'Digital marketing', 'Data entry'],
@@ -53,7 +54,7 @@ export default function LearnPage() {
         <div style={{ padding: 16 }}>
           <div style={{ background: '#1e293b', border: '1px solid #334155', borderRadius: 14, padding: 16, marginBottom: 12 }}>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>COURSE ACCESS</div>
-            <div style={{ fontSize: 18, fontWeight: 800, color: isOwned ? '#86efac' : '#f1f5f9', marginTop: 6 }}>{isOwned ? 'Unlocked' : `KES ${(PRICES[selectedSkill] || 0).toLocaleString()}`}</div>
+            <div style={{ fontSize: 18, fontWeight: 800, color: isOwned ? '#86efac' : '#f1f5f9', marginTop: 6 }}>{isOwned ? 'Unlocked' : formatKes(PRICES[selectedSkill] || 0)}</div>
             <div style={{ fontSize: 12, color: '#64748b', marginTop: 6 }}>{isOwned ? `${done.length} lessons completed` : 'One payment unlocks the complete skill path on the original platform.'}</div>
             {certificate && <div style={{ marginTop: 10, color: '#86efac', fontSize: 12 }}>🏆 Certificate earned · {certificate.id}</div>}
           </div>
@@ -87,7 +88,7 @@ export default function LearnPage() {
             {openGroup === group && <div style={{ background: '#0f172a', border: '1px solid #2563eb', borderTop: 0, borderRadius: '0 0 14px 14px', padding: 8 }}>
               {skills.map(skill => <button key={skill} onClick={() => setSelectedSkill(skill)} style={{ width: '100%', background: owned.includes(skill) ? '#052e16' : '#1e293b', border: '1px solid #334155', borderRadius: 10, padding: '12px 14px', cursor: 'pointer', textAlign: 'left', marginBottom: 6, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                 <span style={{ fontSize: 13, fontWeight: 600, color: owned.includes(skill) ? '#86efac' : '#f1f5f9' }}>{ICONS[skill] || '📘'} {skill}</span>
-                <span style={{ fontSize: 11, color: owned.includes(skill) ? '#22c55e' : '#93c5fd', fontWeight: 700 }}>{owned.includes(skill) ? 'Unlocked' : `KES ${(PRICES[skill] || 0).toLocaleString()}`}</span>
+                <span style={{ fontSize: 11, color: owned.includes(skill) ? '#22c55e' : '#93c5fd', fontWeight: 700 }}>{owned.includes(skill) ? 'Unlocked' : formatKes(PRICES[skill] || 0)}</span>
               </button>)}
             </div>}
           </div>
