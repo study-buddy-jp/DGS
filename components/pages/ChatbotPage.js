@@ -88,12 +88,14 @@ export default function ChatbotPage({ mode='builder' }) {
   function change(key,value){setForm(old=>({...old,[key]:value}))}
   async function openBot(selected){
     const params=new URLSearchParams(window.location.search);params.set('page','my_bots');params.set('bot',selected.slug)
-    window.history.pushState({dgsPage:'my_bots'},'',window.location.pathname+'?'+params.toString())
+    navigate('my_bots')
+    window.history.replaceState({dgsPage:'my_bots'},'',window.location.pathname+'?'+params.toString())
     setView('dashboard');await loadWorkspace(selected)
   }
   function newBot(){
     const params=new URLSearchParams(window.location.search);params.set('page','chatbot_builder');params.delete('bot')
-    window.history.pushState({dgsPage:'chatbot_builder'},'',window.location.pathname+'?'+params.toString())
+    navigate('chatbot_builder')
+    window.history.replaceState({dgsPage:'chatbot_builder'},'',window.location.pathname+'?'+params.toString())
     setBot(null);setForm({...EMPTY});setPlan('starter');setView('builder');setNotice('');setError('')
   }
   async function save(e){
@@ -157,7 +159,7 @@ export default function ChatbotPage({ mode='builder' }) {
   </main>
 
   return <main style={{minHeight:'100vh',background:'#0f172a',color:'#f1f5f9',paddingBottom:100}}>
-    <header style={{padding:'24px 20px',background:'linear-gradient(120deg,#101c31,#172b49)',borderBottom:'1px solid #263b59'}}><button onClick={()=>{setView('list');loadBots()}} style={{background:'none',border:0,color:'#93c5fd',padding:0,marginBottom:12}}>← All My Bots</button><h1 style={{fontSize:26,fontWeight:900,margin:0}}>{bot?.business_name} dashboard</h1><p style={muted}>This workspace shows information for this business only.</p></header>
+    <header style={{padding:'24px 20px',background:'linear-gradient(120deg,#101c31,#172b49)',borderBottom:'1px solid #263b59'}}><button onClick={()=>{navigate('my_bots');setView('list');loadBots()}} style={{background:'none',border:0,color:'#93c5fd',padding:0,marginBottom:12}}>← All My Bots</button><h1 style={{fontSize:26,fontWeight:900,margin:0}}>{bot?.business_name} dashboard</h1><p style={muted}>This workspace shows information for this business only.</p></header>
     <div style={{maxWidth:1000,margin:'20px auto',padding:'0 15px'}}>
       {error&&<p role="alert" style={{background:'#450a0a',padding:12,borderRadius:9}}>{error}</p>}{notice&&<p role="status" style={{background:'#052e2b',padding:12,borderRadius:9,color:'#99f6e4'}}>{notice}</p>}
       <section style={panel}><h2>Subscription</h2><p style={{color:active?'#4ade80':'#fbbf24',fontWeight:800}}>{active?'ACTIVE':bot?.plan_expires?'EXPIRED':'NOT ACTIVATED'}</p><p style={muted}>Plan: {bot?.plan||'starter'} · Renewal date: {expiry}</p><div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:12}}>{PLANS.map(p=><label key={p.id} style={{fontSize:12,background:'#0f172a',padding:9,borderRadius:8}}><input type="radio" checked={plan===p.id} onChange={()=>setPlan(p.id)}/> {p.name} · {p.price}</label>)}</div><input value={phone} onChange={e=>setPhone(e.target.value)} placeholder="M-Pesa phone number" style={{...field,marginTop:10}}/><div style={{display:'flex',gap:8,marginTop:8}}><button disabled={busy} onClick={()=>subscribe('mpesa')} style={{flex:1,padding:11,border:0,borderRadius:9,background:'#15803d',color:'#fff'}}>M-Pesa</button><button disabled={busy} onClick={()=>subscribe('card')} style={{flex:1,padding:11,border:0,borderRadius:9,background:'#1d4ed8',color:'#fff'}}>Visa / Card</button></div>{paymentMessage&&<p role="status" style={muted}>{paymentMessage}</p>}</section>
