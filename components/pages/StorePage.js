@@ -6,9 +6,10 @@ import { formatKes } from '../../lib/currency'
 
 function getStoreReferral(productId) {
   try {
-    const saved = JSON.parse(localStorage.getItem('dgs_referral') || 'null')
+    const referrals = JSON.parse(localStorage.getItem('dgs_referrals') || '{}')
+    const saved = referrals[String(productId)]
     const fresh = saved && Date.now() - Number(saved.captured_at || 0) < 30 * 24 * 60 * 60 * 1000
-    return fresh && String(saved.product_id) === String(productId) ? saved.ref : ''
+    return fresh ? saved.ref : ''
   } catch { return '' }
 }
 
