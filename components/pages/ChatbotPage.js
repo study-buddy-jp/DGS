@@ -7,7 +7,7 @@ const EMPTY = { business_name:'', description:'', faqs:'', policies:'', products
 const PLANS = [{id:'starter',name:'Starter',price:'KSh 500 / month'},{id:'growth',name:'Growth',price:'KSh 1,500 / month'},{id:'pro',name:'Pro',price:'KSh 3,000 / month'}]
 function decodeBusinessInfo(raw) {
   const value=String(raw||'')
-  const marker=/--- DGS (DESCRIPTION|FAQS|POLICIES) ---\\n/g
+  const marker=/--- DGS (DESCRIPTION|FAQS|POLICIES) ---\n/g
   const matches=[...value.matchAll(marker)]
   if(!matches.length)return {description:value,faqs:'',policies:''}
   const result={description:'',faqs:'',policies:''}
@@ -21,10 +21,10 @@ function decodeBusinessInfo(raw) {
 }
 function encodeBusinessInfo(form) {
   return [
-    '--- DGS DESCRIPTION ---\\n'+String(form.description||'').trim(),
-    '--- DGS FAQS ---\\n'+String(form.faqs||'').trim(),
-    '--- DGS POLICIES ---\\n'+String(form.policies||'').trim(),
-  ].join('\\n\\n')
+    '--- DGS DESCRIPTION ---\n'+String(form.description||'').trim(),
+    '--- DGS FAQS ---\n'+String(form.faqs||'').trim(),
+    '--- DGS POLICIES ---\n'+String(form.policies||'').trim(),
+  ].join('\n\n')
 }
 
 const field = {width:'100%',background:'#0f172a',border:'1px solid #334155',borderRadius:10,padding:12,color:'#f1f5f9',fontSize:14,boxSizing:'border-box'}
