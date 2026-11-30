@@ -83,7 +83,7 @@ export default function ChatbotPage() {
   if (loading) return <main style={{minHeight:'100vh',background:'#0f172a',color:'#fff',display:'grid',placeItems:'center'}}>Loading chatbot…</main>
   if (!user) return <main style={{background:'#0f172a',color:'#fff',padding:24}}><h1>Business chatbot</h1><button onClick={()=>navigate('login')}>Sign in</button></main>
 
-  const input = (key,label,placeholder,multiline=false) => <div style={{marginBottom:12}}><label style={{display:'block',fontSize:12,fontWeight:700,color:'#cbd5e1',marginBottom:6}}>{label}</label>{multiline ? <textarea style={{...field,minHeight:key==='products'?120:80}} value={form[key]} onChange={e=>change(key,e.target.value)} placeholder={placeholder} required={key==='products'}/> : <input style={field} type={key==='payment_url'?'url':'text'} value={form[key]} onChange={e=>change(key,e.target.value)} placeholder={placeholder} required={key==='business_name'}/>}</div>
+  const input = (key,label,placeholder,multiline=false) => <div style={{marginBottom:12}}><label style={{display:'block',fontSize:12,fontWeight:700,color:'#cbd5e1',marginBottom:6}}>{label}</label>{multiline ? <textarea style={{...field,minHeight:key==='products'?120:80}} value={form[key]} onChange={e=>change(key,e.target.value)} placeholder={placeholder} required={key==='products'}/> : <input style={field} type={key==='payment_url'?'url':'text'} value={form[key]} onChange={e=>change(key,e.target.value)} placeholder={placeholder} required={key==='business_name'||key==='contact'}/>}</div>
 
   return <main style={{minHeight:'100vh',background:'#0f172a',color:'#f1f5f9',paddingBottom:100}}>
     <header style={{padding:'22px 18px',borderBottom:'1px solid #1e293b'}}>
