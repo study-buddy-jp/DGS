@@ -1,5 +1,6 @@
 'use client'
 import { useApp } from '../../lib/context'
+import { formatPriceLabel } from '../../lib/currency'
 
 const TOOLS = [
   {
@@ -114,7 +115,7 @@ export default function ToolsPage() {
                     )}
                   </div>
                   <p style={{ fontSize: 12, color: '#94a3b8', lineHeight: 1.5, marginBottom: 8 }}>{t.desc}</p>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>{t.price}</span>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: '#22c55e' }}>{formatPriceLabel(t.price)}</span>
                 </div>
                 <div style={{ color: '#334155', fontSize: 18, flexShrink: 0, alignSelf: 'center' }}>›</div>
               </div>
