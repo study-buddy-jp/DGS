@@ -15,6 +15,7 @@ import StorePage from '../components/pages/StorePage'
 import EarningsPage from '../components/pages/EarningsPage'
 import MyLearningPage from '../components/pages/MyLearningPage'
 import AdminPage from '../components/pages/AdminPage'
+import ChatbotPage from '../components/pages/ChatbotPage'
 
 function PageLoader() {
   return (
@@ -62,6 +63,7 @@ export default function App() {
       case 'earnings':    return <EarningsPage />
       case 'my_learning': return <MyLearningPage />
       case 'admin':      return <AdminPage />
+      case 'chatbot':   return <ChatbotPage />
 
       // Still coming
       case 'chatbot':
