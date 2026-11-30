@@ -76,6 +76,7 @@ export default function ChatbotPage() {
 
   const active = Boolean(bot?.plan_expires && bot.plan_expires >= new Date().toISOString().slice(0,10))
   const expiry = bot?.plan_expires ? new Date(bot.plan_expires + 'T00:00:00').toLocaleDateString() : 'Not activated'
+  const daysRemaining = bot?.plan_expires ? Math.ceil((new Date(bot.plan_expires + 'T23:59:59').getTime() - Date.now()) / 86400000) : null
   const products = useMemo(() => rowsFromProducts(form.products),[form.products])
 
   if (loading) return <main style={{minHeight:'100vh',background:'#0f172a',color:'#fff',display:'grid',placeItems:'center'}}>Loading chatbot…</main>
@@ -110,6 +111,7 @@ export default function ChatbotPage() {
         <section style={panel}>
           <h2>Subscription status</h2><p style={{marginTop:8}}><strong style={{color:active?'#4ade80':'#fbbf24'}}>{active?'ACTIVE':bot.plan_expires?'EXPIRED':'NOT ACTIVATED'}</strong></p>
           <p style={muted}>Plan: {bot.plan || 'starter'} · Expiry: {expiry}</p>
+          {active && daysRemaining !== null && daysRemaining <= 7 && <p role="status" style={{color:'#fbbf24',fontSize:12,marginTop:8}}>Renewal reminder: your plan expires in {Math.max(0,daysRemaining)} day(s). Renew now to avoid interruption.</p>}
           <p style={{...muted,marginTop:8}}>Renewal keeps your existing chatbot, business details and share link. You do not need to register again.</p>
           <div style={{marginTop:12}}><strong style={{fontSize:13}}>Choose a plan to activate or renew</strong>
             {PLANS.map(p=><label key={p.id} style={{display:'flex',gap:9,alignItems:'center',padding:10,marginTop:7,background:'#0f172a',borderRadius:9}}><input type="radio" checked={plan===p.id} onChange={()=>setPlan(p.id)}/>{p.name} — {p.price}</label>)}
