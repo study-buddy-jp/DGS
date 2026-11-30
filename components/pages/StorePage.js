@@ -65,11 +65,9 @@ export default function StorePage() {
     if (!user) { navigate('login'); return }
     setPromoting(product.id); setMessage('')
     try {
-      const applied = await post('/affiliate/apply', { product_id: product.id })
-      if (!applied.ok && !applied.already) {
-        setMessage(applied.error || 'Could not register you as a promoter.')
-        return
-      }
+      // The referral-link record is the canonical promoter registration.
+      // Do not call the legacy /affiliate/apply endpoint: it writes to the
+      // retired affiliate_applications table and fails on the live schema.
       const response = await post('/affiliate/ref/register', { product_id: product.id })
       const registered = response.data && typeof response.data === 'object'
         ? { ...response.data, ...response }
