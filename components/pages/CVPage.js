@@ -14,13 +14,16 @@ export default function CVPage() {
   const { user, navigate } = useApp()
   const [tab, setTab] = useState('order') // order | orders
   const [pkg, setPkg] = useState(null)
-  const [form, setForm] = useState({ name: user?.name || '', email: user?.email || '', phone: '', current_role: '', industry: '', notes: '' })
+  const [form, setForm] = useState({ name: '', email: '', phone: '', current_role: '', industry: '', notes: '' })
   const [phone, setPhone] = useState('')
   const [step, setStep] = useState('pick') // pick | details | pay | confirm | done
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [orders, setOrders] = useState([])
   const [ordersLoading, setOrdersLoading] = useState(false)
+  const [invoicePhones, setInvoicePhones] = useState({})
+  const [invoiceBusy, setInvoiceBusy] = useState('')
+  const [invoiceError, setInvoiceError] = useState('')
 
   useEffect(() => {
     if (tab === 'orders') {
@@ -31,13 +34,39 @@ export default function CVPage() {
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
 
+  async function payInvoiceMpesa(order) {
+    const invoicePhone = (invoicePhones[order.id] || '').trim()
+    if (!invoicePhone) { setInvoiceError('Enter the M-Pesa number for this invoice.'); return }
+    setInvoiceBusy(order.id); setInvoiceError('')
+    try {
+      const r = await post('/cv/orders/pay', { order_id: order.id, phone: invoicePhone })
+      if (!r.ok || !r.checkout_id) { setInvoiceError(r.error || 'Could not start M-Pesa payment.'); return }
+      setInvoicePhones(current => ({ ...current, [order.id]: '' }))
+      setOrders(current => current.map(item => item.id === order.id ? { ...item, status: 'pending_payment', checkout_id: r.checkout_id } : item))
+      setInvoiceError('M-Pesa prompt sent. Check your phone and approve the payment.')
+    } catch { setInvoiceError('Payment request failed. Please try again.') }
+    finally { setInvoiceBusy('') }
+  }
+
+  async function payInvoiceCard(order) {
+    setInvoiceBusy(order.id); setInvoiceError('')
+    try {
+      const r = await post('/cv/orders/pay/card', { order_id: order.id })
+      if (r.ok && r.url) window.open(r.url, '_blank', 'noopener,noreferrer')
+      else setInvoiceError(r.error || 'Could not open card payment.')
+    } catch { setInvoiceError('Card payment request failed. Please try again.') }
+    finally { setInvoiceBusy('') }
+  }
+
   async function payMpesa() {
     if (!phone) { setError('Enter M-Pesa number'); return }
     setLoading(true); setError('')
     try {
-      const r = await post('/cv/request', { package: pkg.id, phone, ...form })
-      if (r.error) { setError(r.error); return }
+      const r = await post('/cv/request', { package: pkg.id, phone, details: JSON.stringify(form) })
+      if (!r.ok || !r.checkout_id) { setError(r.error || 'M-Pesa payment could not be started.'); return }
       setStep('confirm')
+      setForm({ name: '', email: '', phone: '', current_role: '', industry: '', notes: '' })
+      setPhone('')
     } catch { setError('Payment failed') }
     finally { setLoading(false) }
   }
@@ -45,9 +74,14 @@ export default function CVPage() {
   async function payCard() {
     setLoading(true); setError('')
     try {
-      const r = await post('/cv/request/card', { package: pkg.id, ...form })
-      if (r.url) window.open(r.url, '_blank')
-      else setError(r.error || 'Failed')
+      const r = await post('/cv/request/card', { package: pkg.id, details: JSON.stringify(form) })
+      if (r.ok && r.url) {
+        window.open(r.url, '_blank', 'noopener,noreferrer')
+        setForm({ name: '', email: '', phone: '', current_role: '', industry: '', notes: '' })
+        setPhone('')
+        setPkg(null)
+        setStep('pick')
+      } else setError(r.error || 'Card payment could not be started.')
     } catch { setError('Payment failed') }
     finally { setLoading(false) }
   }
@@ -70,7 +104,7 @@ export default function CVPage() {
         </div>
         <div style={{ display: 'flex', gap: 0 }}>
           {['order', 'orders'].map(t => (
-            <button key={t} onClick={() => { setTab(t); setStep('pick') }} style={{ flex: 1, background: 'none', border: 'none', borderBottom: tab === t ? '2px solid #2563eb' : '2px solid transparent', color: tab === t ? '#2563eb' : '#64748b', fontWeight: 700, fontSize: 13, padding: '10px 0', cursor: 'pointer', textTransform: 'capitalize' }}>{t === 'order' ? 'Order CV' : 'My Orders'}</button>
+            <button key={t} onClick={() => { setTab(t); setStep('pick'); if (t === 'order') { setForm({ name: '', email: '', phone: '', current_role: '', industry: '', notes: '' }); setPhone(''); setPkg(null); setError('') } }} style={{ flex: 1, background: 'none', border: 'none', borderBottom: tab === t ? '2px solid #2563eb' : '2px solid transparent', color: tab === t ? '#2563eb' : '#64748b', fontWeight: 700, fontSize: 13, padding: '10px 0', cursor: 'pointer', textTransform: 'capitalize' }}>{t === 'order' ? 'Order CV' : 'My Orders'}</button>
           ))}
         </div>
       </div>
@@ -92,6 +126,15 @@ export default function CVPage() {
                   </div>
                   <StatusBadge status={o.status} />
                 </div>
+                {['pending_payment', 'pending', 'payment_failed'].includes(o.status) && <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid #334155' }}>
+                  <div style={{ color: '#fbbf24', fontSize: 12, fontWeight: 700, marginBottom: 8 }}>Invoice awaiting payment</div>
+                  <input value={invoicePhones[o.id] || ''} onChange={e => setInvoicePhones(current => ({ ...current, [o.id]: e.target.value }))} placeholder="M-Pesa number (07XXXXXXXX)" style={{ width: '100%', boxSizing: 'border-box', background: '#0f172a', color: '#f1f5f9', border: '1px solid #475569', borderRadius: 8, padding: 10, marginBottom: 8 }} />
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button disabled={!!invoiceBusy} onClick={() => payInvoiceMpesa(o)} style={{ flex: 1, background: '#15803d', color: '#fff', border: 0, borderRadius: 8, padding: 10, fontWeight: 700, cursor: 'pointer' }}>{invoiceBusy === o.id ? 'Processing…' : 'Pay with M-Pesa'}</button>
+                    <button disabled={!!invoiceBusy} onClick={() => payInvoiceCard(o)} style={{ flex: 1, background: '#1d4ed8', color: '#fff', border: 0, borderRadius: 8, padding: 10, fontWeight: 700, cursor: 'pointer' }}>Pay with Visa / Card</button>
+                  </div>
+                </div>}
+                {invoiceError && <div role="status" style={{ color: '#bfdbfe', fontSize: 12, marginTop: 8 }}>{invoiceError}</div>}
                 {o.download_url && (
                   <a href={o.download_url} target="_blank" rel="noreferrer" style={{ display: 'inline-block', marginTop: 10, background: '#2563eb', color: '#fff', padding: '8px 16px', borderRadius: 8, fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>⬇ Download CV</a>
                 )}
