@@ -7,7 +7,8 @@ import { formatKes } from '../../lib/currency'
 function getStoreReferral(productId) {
   try {
     const saved = JSON.parse(localStorage.getItem('dgs_referral') || 'null')
-    return saved && String(saved.product_id) === String(productId) ? saved.ref : ''
+    const fresh = saved && Date.now() - Number(saved.captured_at || 0) < 30 * 24 * 60 * 60 * 1000
+    return fresh && String(saved.product_id) === String(productId) ? saved.ref : ''
   } catch { return '' }
 }
 
@@ -16,6 +17,7 @@ export default function StorePage() {
   const [products, setProducts] = useState([])
   const [promoting, setPromoting] = useState('')
   const [shareLinks, setShareLinks] = useState({})
+  const [shareStats, setShareStats] = useState({})
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [kind, setKind] = useState('All')
@@ -68,6 +70,12 @@ export default function StorePage() {
     if (registered.ok && registered.ref_username) {
       const link = `https://dgs1.vercel.app/?ref=${encodeURIComponent(registered.ref_username)}&pid=${encodeURIComponent(product.id)}`
       setShareLinks(current => ({ ...current, [product.id]: link }))
+      setShareStats(current => ({ ...current, [product.id]: {
+        clicks: Number(registered.clicks || 0),
+        sales: Number(registered.sales_count || 0),
+        earned: Number(registered.total_earned || 0),
+        pending: Number(registered.pending_payout || 0),
+      } }))
       setMessage(`Your promotion link for ${product.title} is ready. Copy and share it.`)
     } else setMessage(registered.error || 'You are registered, but the promotion link could not be generated.')
   }
@@ -134,6 +142,20 @@ export default function StorePage() {
                   {shareLinks[p.id] && <div style={{ marginTop: 10 }}>
                     <input readOnly value={shareLinks[p.id]} onFocus={e => e.target.select()} style={{ width: '100%', boxSizing: 'border-box', background: '#0f172a', color: '#bfdbfe', border: '1px solid #334155', borderRadius: 8, padding: 9, fontSize: 11 }} />
                     <button onClick={() => { navigator.clipboard?.writeText(shareLinks[p.id]); setMessage('Promotion link copied.') }} style={{ marginTop: 7, width: '100%', background: '#1d4ed8', color: '#fff', border: 0, borderRadius: 8, padding: 9, fontWeight: 700 }}>Copy promotion link</button>
+                    {shareStats[p.id] && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginTop: 12 }}>
+                      <div style={{ background: '#0f172a', borderRadius: 8, padding: 9 }}>
+                        <div style={{ color: '#94a3b8', fontSize: 10 }}>Clicks</div>
+                        <div style={{ color: '#f1f5f9', fontSize: 14, fontWeight: 800 }}>{shareStats[p.id].clicks}</div>
+                      </div>
+                      <div style={{ background: '#0f172a', borderRadius: 8, padding: 9 }}>
+                        <div style={{ color: '#94a3b8', fontSize: 10 }}>Sales</div>
+                        <div style={{ color: '#f1f5f9', fontSize: 14, fontWeight: 800 }}>{shareStats[p.id].sales}</div>
+                      </div>
+                      <div style={{ background: '#0f172a', borderRadius: 8, padding: 9 }}>
+                        <div style={{ color: '#94a3b8', fontSize: 10 }}>Earned</div>
+                        <div style={{ color: '#86efac', fontSize: 13, fontWeight: 800 }}>{formatKes(shareStats[p.id].earned)}</div>
+                      </div>
+                    </div>}
                   </div>}
                 </div>
               )}
