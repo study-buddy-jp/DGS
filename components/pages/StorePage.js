@@ -84,7 +84,7 @@ export default function StorePage() {
     if (!user) { navigate('login'); return }
     setBusy(true); setMessage('')
     const referral = getStoreReferral(product.id)
-    const r = await post('/pay/card', { skill: `PROD:${product.id}`, back: 'app', ...(referral ? { ref: referral } : {}) })
+    const r = await post('/pay/card', { skill: `PROD:${product.id}`, back: 'dgs', ...(referral ? { ref: referral } : {}) })
     setBusy(false)
     if (r.ok && r.url) window.open(r.url, '_blank', 'noopener,noreferrer')
     else setMessage(r.error || 'Card payment is not available right now.')
