@@ -11,7 +11,7 @@
   "orientation": "portrait",
   "categories": ["business", "education", "productivity"],
   "icons": [
-    { "src": "/icon.svg", "sizes": "192x192 512x512", "type": "image/svg+xml", "purpose": "any maskable" }
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
   ],
   "shortcuts": [
     { "name": "Marketplace", "short_name": "Store", "url": "/?page=store", "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }] },
