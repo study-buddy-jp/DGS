@@ -15,8 +15,9 @@ const muted = { color:'#94a3b8', fontSize:12 }
 
 function rowsFromProducts(raw) {
   return String(raw || '').split('\n').map(x => x.trim()).filter(Boolean).map(line => {
-    const parts = line.match(/^(.*?)\s+(?:-|—|:)\s+(.+)$/)
-    return parts ? [parts[1], parts[2]] : [line, 'Not specified']
+    const split = line.split(/\s*\|\s*Pickup(?: location)?\s*:\s*/i)
+    const parts = split[0].match(/^(.*?)\s+(?:-|—|:)\s+(.+)$/)
+    return [parts ? parts[1] : split[0], parts ? parts[2] : 'Not specified', split[1] || 'Not provided']
   })
 }
 
@@ -98,7 +99,8 @@ export default function ChatbotPage() {
         <section style={panel}><h2>1. Business details</h2><p style={muted}>Your bot must only answer from the details you provide here.</p>
           {input('business_name','Business name *','Your business name')}
           {input('description','Business description','What does your business do?',true)}
-          {input('products','Products/services and prices *','One per line: Product name - KSh 500',true)}
+          {input('products','Products/services, prices and pickup points *','One per line: Product - KSh 500 | Pickup: Town, shop or landmark',true)}
+          <p style={{...muted,marginTop:-5,marginBottom:12}}>Add the exact collection point for each item after | Pickup:. Example: Maize - KSh 50 | Pickup: Kutus market, stall 12. The bot will tell customers where to collect each item.</p>
           {input('hours','Working hours','Monday–Saturday, 8am–6pm')}
           {input('contact','WhatsApp contact','+254…')}
           {input('language','Assistant language','English, Kiswahili…')}
@@ -133,12 +135,12 @@ export default function ChatbotPage() {
           <h3 style={{fontSize:14,marginTop:14}}>Common enquiry topics</h3>
           {analytics.top_enquiries.length ? analytics.top_enquiries.slice(0,8).map((item,i)=><div key={item.topic} style={{display:'flex',justifyContent:'space-between',gap:10,borderTop:'1px solid #334155',padding:'8px 0',fontSize:13}}><span>{item.topic}</span><strong>{item.mentions}</strong></div>) : <p style={muted}>More customer messages are needed to identify common topics.</p>}
         </section>
-        <section style={panel}><h2>Products and services</h2><table style={{width:'100%',marginTop:9,borderCollapse:'collapse',fontSize:13}}><thead><tr><th style={{textAlign:'left',padding:8}}>Product / service</th><th style={{textAlign:'left',padding:8}}>Price</th></tr></thead><tbody>{products.map((r,i)=><tr key={i}><td style={{padding:8,borderTop:'1px solid #334155'}}>{r[0]}</td><td style={{padding:8,borderTop:'1px solid #334155'}}>{r[1]}</td></tr>)}</tbody></table></section>
+        <section style={panel}><h2>Products and services</h2><table style={{width:'100%',marginTop:9,borderCollapse:'collapse',fontSize:13}}><thead><tr><th style={{textAlign:'left',padding:8}}>Product / service</th><th style={{textAlign:'left',padding:8}}>Price</th><th style={{textAlign:'left',padding:8}}>Pickup location</th></tr></thead><tbody>{products.map((r,i)=><tr key={i}><td style={{padding:8,borderTop:'1px solid #334155'}}>{r[0]}</td><td style={{padding:8,borderTop:'1px solid #334155'}}>{r[1]}</td><td style={{padding:8,borderTop:'1px solid #334155'}}>{r[2]}</td></tr>)}</tbody></table></section>
         <section style={panel}><h2>Recent customer enquiries</h2><button onClick={refresh} style={{marginTop:8,padding:8,background:'#334155',color:'#fff',border:0,borderRadius:8}}>Refresh</button>
           {conversations.length ? conversations.map((c,i)=><div key={c.id||i} style={{borderTop:'1px solid #334155',padding:'10px 0',fontSize:13}}><small style={muted}>{c.ts?new Date(c.ts*1000).toLocaleString():''}</small><p><b>Customer:</b> {c.message}</p><p style={{color:'#cbd5e1'}}><b>Assistant:</b> {c.reply}</p></div>) : <p style={muted}>No enquiries yet. Test your chat using the link above.</p>}
         </section>
         <section style={panel}><h2>Business settings</h2>{!editing ? <button onClick={()=>setEditing(true)} style={{marginTop:10,padding:11,border:0,borderRadius:9,background:'#334155',color:'#fff'}}>Edit business information</button> : <form onSubmit={save}>
-          {input('business_name','Business name','')}{input('description','Description','',true)}{input('products','Products and prices','',true)}{input('hours','Working hours','')}{input('contact','WhatsApp contact','')}{input('language','Language','')}{input('payment_url','Payment / order link','')}
+          {input('business_name','Business name','')}{input('description','Description','',true)}{input('products','Products, prices and pickup points','One per line: Product - KSh 500 | Pickup: Town, shop or landmark',true)}<p style={{...muted,marginTop:-5,marginBottom:12}}>For each item, add | Pickup: followed by the exact town, shop or landmark where customers collect it.</p>{input('hours','Working hours','')}{input('contact','WhatsApp contact','')}{input('language','Language','')}{input('payment_url','Payment / order link','')}
           <div style={{display:'flex',gap:8}}><button type="submit" disabled={saving} style={{padding:11,background:'#2563eb',color:'#fff',border:0,borderRadius:8}}>Save changes</button><button type="button" onClick={()=>setEditing(false)} style={{padding:11,background:'#334155',color:'#fff',border:0,borderRadius:8}}>Cancel</button></div>
         </form>}</section>
         <section style={panel}><h2>Subscription payment history</h2>{payments.length?payments.map((p,i)=><p key={p.checkout_id||i} style={{borderTop:'1px solid #334155',padding:'9px 0',fontSize:12}}>{String(p.skill||'Chatbot payment').replace('chatbot_','Chatbot ')} · KSh {Number(p.amount||0).toLocaleString()} · {p.status}</p>):<p style={muted}>No chatbot payments found.</p>}</section>
