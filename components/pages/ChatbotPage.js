@@ -3,8 +3,30 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useApp } from '../../lib/context'
 import { post } from '../../lib/api'
 
-const EMPTY = { business_name:'', description:'', products:'', hours:'', contact:'', language:'English', payment_url:'', plan:'starter' }
+const EMPTY = { business_name:'', description:'', faqs:'', policies:'', products:'', hours:'', contact:'', language:'English', payment_url:'', plan:'starter' }
 const PLANS = [{id:'starter',name:'Starter',price:'KSh 500 / month'},{id:'growth',name:'Growth',price:'KSh 1,500 / month'},{id:'pro',name:'Pro',price:'KSh 3,000 / month'}]
+function decodeBusinessInfo(raw) {
+  const value=String(raw||'')
+  const marker=/--- DGS (DESCRIPTION|FAQS|POLICIES) ---\\n/g
+  const matches=[...value.matchAll(marker)]
+  if(!matches.length)return {description:value,faqs:'',policies:''}
+  const result={description:'',faqs:'',policies:''}
+  matches.forEach((match,index)=>{
+    const start=match.index+match[0].length
+    const end=index+1<matches.length?matches[index+1].index:value.length
+    const key=match[1].toLowerCase()==='faqs'?'faqs':match[1].toLowerCase()
+    result[key]=value.slice(start,end).trim()
+  })
+  return result
+}
+function encodeBusinessInfo(form) {
+  return [
+    '--- DGS DESCRIPTION ---\\n'+String(form.description||'').trim(),
+    '--- DGS FAQS ---\\n'+String(form.faqs||'').trim(),
+    '--- DGS POLICIES ---\\n'+String(form.policies||'').trim(),
+  ].join('\\n\\n')
+}
+
 const field = {width:'100%',background:'#0f172a',border:'1px solid #334155',borderRadius:10,padding:12,color:'#f1f5f9',fontSize:14,boxSizing:'border-box'}
 const panel = {background:'linear-gradient(145deg,#14243b,#101b2e)',border:'1px solid #2a3d59',borderRadius:16,padding:17,marginBottom:14}
 const muted = {color:'#9fb0c8',fontSize:12,lineHeight:1.6}
@@ -56,7 +78,7 @@ export default function ChatbotPage({ mode='builder' }) {
     if(!selected)return
     setLoading(true);setError('')
     setBot(selected)
-    setForm({business_name:selected.business_name||'',description:selected.description||'',products:selected.products||'',hours:selected.hours||'',contact:selected.contact||'',language:selected.language||'English',payment_url:selected.payment_url||'',plan:selected.plan||'starter'})
+    const businessInfo=decodeBusinessInfo(selected.description);setForm({business_name:selected.business_name||'',...businessInfo,products:selected.products||'',hours:selected.hours||'',contact:selected.contact||'',language:selected.language||'English',payment_url:selected.payment_url||'',plan:selected.plan||'starter'})
     setPlan(selected.plan||'starter')
     const scoped={slug:selected.slug}
     const [count,insights,ordersData,convos,payHistory]=await Promise.all([
@@ -102,7 +124,7 @@ export default function ChatbotPage({ mode='builder' }) {
   }
   async function save(e){
     e?.preventDefault();setBusy(true);setError('');setNotice('')
-    const result=await post('/chatbot/register',{...form,...(bot?{slug:bot.slug}:{})})
+    const payload={...form,description:encodeBusinessInfo(form),...(bot?{slug:bot.slug}:{})};delete payload.faqs;delete payload.policies;const result=await post('/chatbot/register',payload)
     setBusy(false)
     if(!result.ok){setError(result.error||'Could not save chatbot details.');return}
     const saved=result.chatbot||{...form,slug:result.slug,chat_url:result.chat_url,plan:form.plan}
@@ -157,7 +179,7 @@ export default function ChatbotPage({ mode='builder' }) {
     <header style={{padding:'26px 20px',background:'linear-gradient(120deg,#101c31,#172b49)',borderBottom:'1px solid #263b59'}}><button onClick={()=>builderFromBots?(navigate('my_bots'),setView('list')):navigate('tools')} style={{background:'none',border:0,color:'#93c5fd',padding:0,marginBottom:12}}>← {mode==='my-bots'?'My Bots':'Tools & Services'}</button><h1 style={{fontSize:27,fontWeight:900,margin:0}}>AI Chatbot Builder</h1><p style={muted}>A fresh setup template. Your existing bots are never loaded or changed here.</p></header>
     <form onSubmit={save} style={{maxWidth:850,margin:'22px auto',padding:'0 16px'}}>
       {error&&<p role="alert" style={{background:'#450a0a',padding:12,borderRadius:9}}>{error}</p>}
-      <section style={panel}><h2>Business details</h2>{input('business_name','Business name *','Your business name')}{input('description','Description, FAQs and policies','What does your business do?',true)}{input('products','Products/services and prices *','One per line: Product - KSh 500 | Pickup: Town | Stock: 10',true)}{input('hours','Working hours','Monday–Saturday, 8am–6pm')}{input('contact','WhatsApp contact *','+254…')}{input('language','Assistant language','English')}{input('payment_url','Payment / ordering link','https://…')}</section>
+      <section style={panel}><h2>Business details</h2>{input('business_name','Business name *','Your business name')}{input('description','Business overview','What does your business do?',true)}{input('faqs','Frequently asked questions (FAQs)','Question: ...\\nAnswer: ...',true)}{input('policies','Business policies','Returns, refunds, delivery, cancellations, warranties, etc.',true)}{input('products','Products/services and prices *','One per line: Product - KSh 500 | Pickup: Town | Stock: 10',true)}{input('hours','Working hours','Monday–Saturday, 8am–6pm')}{input('contact','WhatsApp contact *','+254…')}{input('language','Assistant language','English')}{input('payment_url','Payment / ordering link','https://…')}</section>
       <section style={panel}><h2>Subscription plan</h2><p style={muted}>You can launch the business profile and subscribe separately.</p>{PLANS.map(p=><label key={p.id} style={{display:'flex',gap:10,padding:11,marginTop:8,background:'#0f172a',borderRadius:9}}><input type="radio" checked={plan===p.id} onChange={()=>{setPlan(p.id);change('plan',p.id)}}/><strong>{p.name} — {p.price}</strong></label>)}</section>
       <button disabled={busy} type="submit" style={{width:'100%',padding:15,border:0,borderRadius:10,background:'#2563eb',color:'#fff',fontWeight:800}}>{busy?'Creating…':'Create My Bot'}</button>
     </form>
@@ -172,7 +194,7 @@ export default function ChatbotPage({ mode='builder' }) {
       <section style={panel}><h2>Business overview</h2><div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(130px,1fr))',gap:10}}>{[{label:'Messages',value:stats.total},{label:'Today',value:stats.today},{label:'Orders',value:orders.length},{label:'Analysed',value:analytics.messages_analyzed}].map(x=><div key={x.label} style={{background:'#0f172a',padding:14,borderRadius:10}}><strong style={{fontSize:24}}>{x.value}</strong><p style={muted}>{x.label}</p></div>)}</div></section>
       <section style={panel}><div style={{display:'flex',justifyContent:'space-between',gap:8}}><h2>Orders</h2><button onClick={refreshWorkspace} style={{background:'#334155',color:'#fff',border:0,borderRadius:8,padding:8}}>Refresh</button></div>{orders.length?orders.map(o=><article key={o.order_id} style={{padding:12,borderTop:'1px solid #334155'}}><strong>{o.order_id}</strong><select aria-label={'Order status '+o.order_id} value={o.status||'New'} onChange={e=>updateOrder(o.order_id,e.target.value)} style={{float:'right',background:'#172b45',color:'#fff',padding:6,borderRadius:7}}>{['New','Confirmed','Preparing','Ready for pickup','Dispatched','Delivered','Cancelled'].map(x=><option key={x}>{x}</option>)}</select><p style={muted}>{(o.items||[]).map(i=>i.name+' × '+i.quantity).join(', ')}</p><strong>{o.currency==='USD'?'$':'KSh '}{money(o.total)}</strong></article>):<p style={muted}>No orders yet.</p>}</section>
       <section style={panel}><h2>Products and services</h2><div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',fontSize:13}}><thead><tr><th align="left">Product / service</th><th align="left">Price</th><th align="left">Pickup</th></tr></thead><tbody>{products.map((p,i)=><tr key={i}><td style={{padding:'9px 4px',borderTop:'1px solid #334155'}}>{p.name}</td><td style={{padding:'9px 4px',borderTop:'1px solid #334155'}}>{p.price}</td><td style={{padding:'9px 4px',borderTop:'1px solid #334155'}}>{p.pickup}</td></tr>)}</tbody></table></div></section>
-      <section style={panel}><h2>Business settings</h2>{!editing?<button onClick={()=>setEditing(true)} style={{padding:11,background:'#334155',color:'#fff',border:0,borderRadius:8}}>Edit business details</button>:<form onSubmit={save}>{input('business_name','Business name','')}{input('description','Description and policies','',true)}{input('products','Products and prices','',true)}{input('hours','Working hours','')}{input('contact','WhatsApp contact','')}{input('language','Language','')}{input('payment_url','Payment link','')}<button disabled={busy} style={{padding:11,background:'#2563eb',color:'#fff',border:0,borderRadius:8}}>Save changes</button><button type="button" onClick={()=>setEditing(false)} style={{padding:11,marginLeft:8}}>Cancel</button></form>}</section>
+      <section style={panel}><h2>Business settings</h2>{!editing?<button onClick={()=>setEditing(true)} style={{padding:11,background:'#334155',color:'#fff',border:0,borderRadius:8}}>Edit business details</button>:<form onSubmit={save}>{input('business_name','Business name','')}{input('description','Business overview','',true)}{input('faqs','Frequently asked questions (FAQs)','Question: ...\\nAnswer: ...',true)}{input('policies','Business policies','Returns, refunds, delivery, cancellations, warranties, etc.',true)}{input('products','Products and prices','',true)}{input('hours','Working hours','')}{input('contact','WhatsApp contact','')}{input('language','Language','')}{input('payment_url','Payment link','')}<button disabled={busy} style={{padding:11,background:'#2563eb',color:'#fff',border:0,borderRadius:8}}>Save changes</button><button type="button" onClick={()=>setEditing(false)} style={{padding:11,marginLeft:8}}>Cancel</button></form>}</section>
       <section style={panel}><h2>Recent conversations</h2>{conversations.length?conversations.map((c,i)=><article key={c.id||i} style={{borderTop:'1px solid #334155',padding:'9px 0'}}><small style={muted}>{c.ts?new Date(c.ts*1000).toLocaleString():''}</small><p><b>Customer:</b> {c.message}</p><p style={{color:'#cbd5e1'}}><b>Bot:</b> {c.reply}</p></article>):<p style={muted}>No conversations yet.</p>}</section>
       <section style={panel}><h2>Payment history</h2>{payments.length?payments.map((p,i)=><p key={p.checkout_id||i} style={{borderTop:'1px solid #334155',padding:8,fontSize:12}}>{p.skill} · KSh {money(p.amount)} · {p.status}</p>):<p style={muted}>No payments recorded for this bot.</p>}</section>
     </div>
