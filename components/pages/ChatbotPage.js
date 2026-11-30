@@ -10,8 +10,8 @@ const PLANS = [
   { id:'pro', name:'Pro', price:'KSh 3,000 / month' },
 ]
 const field = { width:'100%', background:'#0f172a', border:'1px solid #334155', borderRadius:10, padding:12, color:'#f1f5f9', fontSize:14, boxSizing:'border-box' }
-const panel = { background:'#1e293b', border:'1px solid #334155', borderRadius:14, padding:15, marginBottom:13 }
-const muted = { color:'#94a3b8', fontSize:12 }
+const panel = { background:'linear-gradient(145deg,#14243b,#101b2e)', border:'1px solid #2a3d59', borderRadius:18, padding:18, marginBottom:16, boxShadow:'0 12px 30px rgba(2,8,23,.18)' }
+const muted = { color:'#9fb0c8', fontSize:12, lineHeight:1.6 }
 
 function rowsFromProducts(raw) {
   return String(raw || '').split('\n').map(x => x.trim()).filter(Boolean).map(line => {
@@ -24,7 +24,7 @@ function rowsFromProducts(raw) {
 export default function ChatbotPage() {
   const { user, navigate } = useApp()
   const [form,setForm] = useState(EMPTY), [bot,setBot] = useState(null), [url,setUrl] = useState('')
-  const [stats,setStats] = useState({total:0,today:0}), [analytics,setAnalytics] = useState({popular_products:[],top_enquiries:[],messages_analyzed:0}), [conversations,setConversations] = useState([]), [payments,setPayments] = useState([])
+  const [stats,setStats] = useState({total:0,today:0}), [analytics,setAnalytics] = useState({popular_products:[],top_enquiries:[],messages_analyzed:0}), [conversations,setConversations] = useState([]), [payments,setPayments] = useState([]), [orders,setOrders] = useState([])
   const [loading,setLoading] = useState(true), [saving,setSaving] = useState(false), [editing,setEditing] = useState(false)
   const [error,setError] = useState(''), [notice,setNotice] = useState(''), [copied,setCopied] = useState(false)
   const [plan,setPlan] = useState('starter'), [phone,setPhone] = useState(''), [paying,setPaying] = useState(false), [paymentMessage,setPaymentMessage] = useState('')
@@ -40,10 +40,11 @@ export default function ChatbotPage() {
         setBot(saved); setUrl(saved.chat_url || '')
         setForm({ business_name:saved.business_name||'', description:saved.description||'', products:saved.products||'', hours:saved.hours||'', contact:saved.contact||'', language:saved.language||'English', payment_url:saved.payment_url||'', plan:saved.plan||'starter' })
         setPlan(saved.plan || 'starter')
-        const [messages,history,insights] = await Promise.all([post('/chatbot/conversations',{}),post('/chatbot/payments',{}),post('/chatbot/analytics',{})])
+        const [messages,history,insights,orderData] = await Promise.all([post('/chatbot/conversations',{}),post('/chatbot/payments',{}),post('/chatbot/analytics',{}),post('/chatbot/orders',{})])
         if (messages.ok) setConversations(messages.conversations || [])
         if (history.ok) setPayments(history.payments || [])
         if (insights.ok) setAnalytics({popular_products:insights.popular_products||[],top_enquiries:insights.top_enquiries||[],messages_analyzed:insights.messages_analyzed||0})
+        if (orderData.ok) setOrders(orderData.orders || [])
       } else { setBot(null); setUrl('') }
       if (count.ok) setStats({total:count.total||0,today:count.today||0})
     } catch (e) { setError(e.message || 'Unable to load chatbot dashboard.') }
@@ -87,12 +88,12 @@ export default function ChatbotPage() {
   const input = (key,label,placeholder,multiline=false) => <div style={{marginBottom:12}}><label style={{display:'block',fontSize:12,fontWeight:700,color:'#cbd5e1',marginBottom:6}}>{label}</label>{multiline ? <textarea style={{...field,minHeight:key==='products'?120:80}} value={form[key]} onChange={e=>change(key,e.target.value)} placeholder={placeholder} required={key==='products'}/> : <input style={field} type={key==='payment_url'?'url':'text'} value={form[key]} onChange={e=>change(key,e.target.value)} placeholder={placeholder} required={key==='business_name'||key==='contact'}/>}</div>
 
   return <main style={{minHeight:'100vh',background:'#0f172a',color:'#f1f5f9',paddingBottom:100}}>
-    <header style={{padding:'22px 18px',borderBottom:'1px solid #1e293b'}}>
+    <header style={{padding:'28px 20px 30px',borderBottom:'1px solid #263b59',background:'radial-gradient(ellipse at 15% 0%,rgba(37,99,235,.28),transparent 45%),linear-gradient(120deg,#101c31,#172b49)'}}> 
       <button onClick={()=>navigate('tools')} style={{background:'none',border:0,color:'#93c5fd',padding:0,marginBottom:12}}>← Tools & Services</button>
-      <h1 style={{fontSize:22,fontWeight:900}}>{bot ? form.business_name + ' chatbot dashboard' : 'Set up your business chatbot'}</h1>
-      <p style={{...muted,marginTop:6}}>{bot ? 'Manage your assistant, customer enquiries and subscription.' : 'Create a separate assistant using only your own business information.'}</p>
+      <div style={{display:'flex',alignItems:'center',gap:10,marginBottom:12}}><span style={{width:38,height:38,display:'grid',placeItems:'center',borderRadius:12,background:'linear-gradient(135deg,#3b82f6,#06b6d4)',fontSize:20}}>✦</span><span style={{fontSize:11,fontWeight:800,letterSpacing:1.5,color:'#93c5fd'}}>DIGITAL GROWTH STUDIO · BUSINESS AI</span></div><h1 style={{fontSize:28,fontWeight:900,letterSpacing:-.7,margin:0}}>{bot ? form.business_name + ' dashboard' : 'Set up your business chatbot'}</h1>
+      <p style={{...muted,marginTop:8,maxWidth:650}}>{bot ? 'Your business command centre for customer conversations, sales orders, performance and subscription management.' : 'Create a dedicated AI sales assistant powered only by your business information, products and customer service rules.'}</p>
     </header>
-    <div style={{padding:16,maxWidth:740,margin:'0 auto'}}>
+    <div style={{padding:'22px 16px 40px',maxWidth:1040,margin:'0 auto'}}> 
       {error && <p role="alert" style={{background:'#450a0a',color:'#fecaca',padding:12,borderRadius:9}}>{error}</p>}
       {notice && <p role="status" style={{background:'#052e2b',color:'#99f6e4',padding:12,borderRadius:9}}>{notice}</p>}
       {!bot ? <form onSubmit={save}>
@@ -123,12 +124,53 @@ export default function ChatbotPage() {
             {paymentMessage && <p role="status" style={{...muted,marginTop:10,color:'#bfdbfe'}}>{paymentMessage}</p>}
           </div>
         </section>
-        <section style={panel}><h2>Your chatbot link</h2><input readOnly value={url} style={{...field,marginTop:10,fontSize:12}}/><div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:9}}>
+        <section style={panel}><h2 style={{fontSize:17,margin:0}}>Your live customer channel</h2><input readOnly value={url} style={{...field,marginTop:10,fontSize:12}}/><div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:9}}>
           <button onClick={copy} style={{flex:1,padding:11,border:0,borderRadius:9,background:'#2563eb',color:'#fff'}}>{copied?'Copied':'Copy link'}</button>
           <a href={url} target="_blank" rel="noreferrer" style={{flex:1,textAlign:'center',padding:11,borderRadius:9,background:'#334155',color:'#fff',textDecoration:'none'}}>Test / open chat ↗</a>
           <a href={'https://wa.me/?text='+encodeURIComponent('Chat with '+form.business_name+': '+url)} target="_blank" rel="noreferrer" style={{flex:1,textAlign:'center',padding:11,borderRadius:9,background:'#166534',color:'#fff',textDecoration:'none'}}>Share on WhatsApp</a>
         </div></section>
-        <section style={panel}><h2>Activity statistics</h2><div style={{display:'flex',gap:10,marginTop:10}}><div style={{flex:1,background:'#0f172a',padding:12,borderRadius:9}}>Total messages<br/><strong style={{fontSize:24}}>{stats.total}</strong></div><div style={{flex:1,background:'#0f172a',padding:12,borderRadius:9}}>Today<br/><strong style={{fontSize:24}}>{stats.today}</strong></div></div></section>
+        <section style={panel}><div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,flexWrap:'wrap'}}><div><h2 style={{fontSize:17,margin:0}}>Business at a glance</h2><p style={muted}>Live activity recorded for this chatbot</p></div><span style={{fontSize:11,fontWeight:800,color:'#86efac',background:'rgba(22,163,74,.13)',border:'1px solid rgba(74,222,128,.25)',padding:'6px 10px',borderRadius:20}}>● {active?'SUBSCRIPTION ACTIVE':'SUBSCRIPTION ACTION NEEDED'}</span></div><div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(160px,1fr))',gap:11,marginTop:15}}>{[{label:'Total messages',value:stats.total,icon:'✉'},{label:'Messages today',value:stats.today,icon:'◷'},{label:'Customer orders',value:orders.length,icon:'▤'},{label:'Enquiries analysed',value:analytics.messages_analyzed,icon:'⌁'}].map(x=><div key={x.label} style={{background:'linear-gradient(145deg,#0b1729,#14243a)',border:'1px solid #2a3d59',padding:16,borderRadius:14}}><div style={{display:'flex',justifyContent:'space-between',color:'#9fb0c8',fontSize:12}}>{x.label}<span style={{color:'#60a5fa',fontSize:17}}>{x.icon}</span></div><strong style={{display:'block',fontSize:29,letterSpacing:-1,marginTop:8}}>{x.value}</strong></div>)}</div></section>
+        <section style={panel}><div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,flexWrap:'wrap'}}><div><h2 style={{fontSize:17,margin:0}}>Order inbox</h2><p style={muted}>Orders customers confirmed in chat. New orders still require your availability and payment confirmation.</p></div><button onClick={refresh} style={{padding:'8px 12px',border:'1px solid #365174',borderRadius:9,background:'#1d3554',color:'#dbeafe'}}>Refresh orders</button></div>{orders.length?orders.map((o,i)=><article key={o.order_id||i} style={{marginTop:12,padding:15,border:'1px solid #304663',borderRadius:13,background:'#0d192b'}}><div style={{display:'flex',justifyContent:'space-between',gap:10,flexWrap:'wrap'}}><div><strong style={{fontSize:14}}>{o.order_id}</strong><div style={muted}>{o.ts?new Date(o.ts*1000).toLocaleString():o.created_ts?new Date(o.created_ts*1000).toLocaleString():''}</div></div><span style={{fontSize:11,fontWeight:800,color:'#fcd34d',background:'rgba(245,158,11,.12)',padding:'5px 9px',borderRadius:20}}>{o.status||'New · confirm with customer'}</span></div><div style={{marginTop:10,fontSize:13}}>{(o.items||[]).map((item,j)=><div key={j} style={{display:'flex',justifyContent:'space-between',gap:12,padding:'5px 0',borderBottom:'1px solid #20334d'}}><span>{item.name} × {item.quantity}{item.pickup?' · Pickup: '+item.pickup:''}</span><strong>{item.currency==='USD'?'
+        <section style={panel}><h2 style={{fontSize:17,margin:0}}>Business insights</h2><p style={muted}>Based on the messages received by this chatbot only ({analytics.messages_analyzed} messages analysed).</p>
+          <h3 style={{fontSize:14,marginTop:14}}>Most enquired-about products</h3>
+          {analytics.popular_products.length ? analytics.popular_products.map((item,i)=><div key={item.product} style={{display:'flex',justifyContent:'space-between',gap:10,borderTop:'1px solid #334155',padding:'9px 0',fontSize:13}}><span>{item.product}</span><strong>{item.enquiries} enquiries</strong></div>) : <p style={muted}>Product interest will appear as customers ask about your products.</p>}
+          <h3 style={{fontSize:14,marginTop:14}}>Common enquiry topics</h3>
+          {analytics.top_enquiries.length ? analytics.top_enquiries.slice(0,8).map((item,i)=><div key={item.topic} style={{display:'flex',justifyContent:'space-between',gap:10,borderTop:'1px solid #334155',padding:'8px 0',fontSize:13}}><span>{item.topic}</span><strong>{item.mentions}</strong></div>) : <p style={muted}>More customer messages are needed to identify common topics.</p>}
+        </section>
+        <section style={panel}><h2 style={{fontSize:17,margin:0}}>Products and services</h2><table style={{width:'100%',marginTop:9,borderCollapse:'collapse',fontSize:13}}><thead><tr><th style={{textAlign:'left',padding:8}}>Product / service</th><th style={{textAlign:'left',padding:8}}>Price</th><th style={{textAlign:'left',padding:8}}>Pickup location</th></tr></thead><tbody>{products.map((r,i)=><tr key={i}><td style={{padding:8,borderTop:'1px solid #334155'}}>{r[0]}</td><td style={{padding:8,borderTop:'1px solid #334155'}}>{r[1]}</td><td style={{padding:8,borderTop:'1px solid #334155'}}>{r[2]}</td></tr>)}</tbody></table></section>
+        <section style={panel}><h2 style={{fontSize:17,margin:0}}>Recent customer conversations</h2><button onClick={refresh} style={{marginTop:8,padding:8,background:'#334155',color:'#fff',border:0,borderRadius:8}}>Refresh</button>
+          {conversations.length ? conversations.map((c,i)=><div key={c.id||i} style={{borderTop:'1px solid #334155',padding:'10px 0',fontSize:13}}><small style={muted}>{c.ts?new Date(c.ts*1000).toLocaleString():''}</small><p><b>Customer:</b> {c.message}</p><p style={{color:'#cbd5e1'}}><b>Assistant:</b> {c.reply}</p></div>) : <p style={muted}>No enquiries yet. Test your chat using the link above.</p>}
+        </section>
+        <section style={panel}><h2>Business settings</h2>{!editing ? <button onClick={()=>setEditing(true)} style={{marginTop:10,padding:11,border:0,borderRadius:9,background:'#334155',color:'#fff'}}>Edit business information</button> : <form onSubmit={save}>
+          {input('business_name','Business name','')}{input('description','Description','',true)}{input('products','Products, prices and pickup points','One per line: Product - KSh 500 | Pickup: Town, shop or landmark',true)}<p style={{...muted,marginTop:-5,marginBottom:12}}>For each item, add | Pickup: followed by the exact town, shop or landmark where customers collect it.</p>{input('hours','Working hours','')}{input('contact','WhatsApp contact','')}{input('language','Language','')}{input('payment_url','Payment / order link','')}
+          <div style={{display:'flex',gap:8}}><button type="submit" disabled={saving} style={{padding:11,background:'#2563eb',color:'#fff',border:0,borderRadius:8}}>Save changes</button><button type="button" onClick={()=>setEditing(false)} style={{padding:11,background:'#334155',color:'#fff',border:0,borderRadius:8}}>Cancel</button></div>
+        </form>}</section>
+        <section style={panel}><h2>Subscription payment history</h2>{payments.length?payments.map((p,i)=><p key={p.checkout_id||i} style={{borderTop:'1px solid #334155',padding:'9px 0',fontSize:12}}>{String(p.skill||'Chatbot payment').replace('chatbot_','Chatbot ')} · KSh {Number(p.amount||0).toLocaleString()} · {p.status}</p>):<p style={muted}>No chatbot payments found.</p>}</section>
+      </>}
+    </div>
+  </main>
+}
+:'KSh '}{(Number(item.unit_price||0)*Number(item.quantity||0)).toLocaleString(undefined,{maximumFractionDigits:2})}</strong></div>)}</div><div style={{display:'flex',justifyContent:'space-between',marginTop:12,fontSize:14}}><span style={muted}>Order total · {o.country==='INTL'?'USD':'KES'}</span><strong>{o.currency==='USD'?'
+        <section style={panel}><h2>Business insights</h2><p style={muted}>Based on the messages received by this chatbot only ({analytics.messages_analyzed} messages analysed).</p>
+          <h3 style={{fontSize:14,marginTop:14}}>Most enquired-about products</h3>
+          {analytics.popular_products.length ? analytics.popular_products.map((item,i)=><div key={item.product} style={{display:'flex',justifyContent:'space-between',gap:10,borderTop:'1px solid #334155',padding:'9px 0',fontSize:13}}><span>{item.product}</span><strong>{item.enquiries} enquiries</strong></div>) : <p style={muted}>Product interest will appear as customers ask about your products.</p>}
+          <h3 style={{fontSize:14,marginTop:14}}>Common enquiry topics</h3>
+          {analytics.top_enquiries.length ? analytics.top_enquiries.slice(0,8).map((item,i)=><div key={item.topic} style={{display:'flex',justifyContent:'space-between',gap:10,borderTop:'1px solid #334155',padding:'8px 0',fontSize:13}}><span>{item.topic}</span><strong>{item.mentions}</strong></div>) : <p style={muted}>More customer messages are needed to identify common topics.</p>}
+        </section>
+        <section style={panel}><h2>Products and services</h2><table style={{width:'100%',marginTop:9,borderCollapse:'collapse',fontSize:13}}><thead><tr><th style={{textAlign:'left',padding:8}}>Product / service</th><th style={{textAlign:'left',padding:8}}>Price</th><th style={{textAlign:'left',padding:8}}>Pickup location</th></tr></thead><tbody>{products.map((r,i)=><tr key={i}><td style={{padding:8,borderTop:'1px solid #334155'}}>{r[0]}</td><td style={{padding:8,borderTop:'1px solid #334155'}}>{r[1]}</td><td style={{padding:8,borderTop:'1px solid #334155'}}>{r[2]}</td></tr>)}</tbody></table></section>
+        <section style={panel}><h2>Recent customer enquiries</h2><button onClick={refresh} style={{marginTop:8,padding:8,background:'#334155',color:'#fff',border:0,borderRadius:8}}>Refresh</button>
+          {conversations.length ? conversations.map((c,i)=><div key={c.id||i} style={{borderTop:'1px solid #334155',padding:'10px 0',fontSize:13}}><small style={muted}>{c.ts?new Date(c.ts*1000).toLocaleString():''}</small><p><b>Customer:</b> {c.message}</p><p style={{color:'#cbd5e1'}}><b>Assistant:</b> {c.reply}</p></div>) : <p style={muted}>No enquiries yet. Test your chat using the link above.</p>}
+        </section>
+        <section style={panel}><h2>Business settings</h2>{!editing ? <button onClick={()=>setEditing(true)} style={{marginTop:10,padding:11,border:0,borderRadius:9,background:'#334155',color:'#fff'}}>Edit business information</button> : <form onSubmit={save}>
+          {input('business_name','Business name','')}{input('description','Description','',true)}{input('products','Products, prices and pickup points','One per line: Product - KSh 500 | Pickup: Town, shop or landmark',true)}<p style={{...muted,marginTop:-5,marginBottom:12}}>For each item, add | Pickup: followed by the exact town, shop or landmark where customers collect it.</p>{input('hours','Working hours','')}{input('contact','WhatsApp contact','')}{input('language','Language','')}{input('payment_url','Payment / order link','')}
+          <div style={{display:'flex',gap:8}}><button type="submit" disabled={saving} style={{padding:11,background:'#2563eb',color:'#fff',border:0,borderRadius:8}}>Save changes</button><button type="button" onClick={()=>setEditing(false)} style={{padding:11,background:'#334155',color:'#fff',border:0,borderRadius:8}}>Cancel</button></div>
+        </form>}</section>
+        <section style={panel}><h2>Subscription payment history</h2>{payments.length?payments.map((p,i)=><p key={p.checkout_id||i} style={{borderTop:'1px solid #334155',padding:'9px 0',fontSize:12}}>{String(p.skill||'Chatbot payment').replace('chatbot_','Chatbot ')} · KSh {Number(p.amount||0).toLocaleString()} · {p.status}</p>):<p style={muted}>No chatbot payments found.</p>}</section>
+      </>}
+    </div>
+  </main>
+}
+:'KSh '}{Number(o.total||0).toLocaleString(undefined,{maximumFractionDigits:2})}</strong></div></article>):<div style={{padding:22,textAlign:'center',border:'1px dashed #365174',borderRadius:13,marginTop:12}}><div style={{fontSize:25,marginBottom:5}}>▤</div><strong>No confirmed orders yet</strong><p style={muted}>When a customer confirms an order in chat, it will appear here with item quantities and totals.</p></div>}</section>
         <section style={panel}><h2>Business insights</h2><p style={muted}>Based on the messages received by this chatbot only ({analytics.messages_analyzed} messages analysed).</p>
           <h3 style={{fontSize:14,marginTop:14}}>Most enquired-about products</h3>
           {analytics.popular_products.length ? analytics.popular_products.map((item,i)=><div key={item.product} style={{display:'flex',justifyContent:'space-between',gap:10,borderTop:'1px solid #334155',padding:'9px 0',fontSize:13}}><span>{item.product}</span><strong>{item.enquiries} enquiries</strong></div>) : <p style={muted}>Product interest will appear as customers ask about your products.</p>}
