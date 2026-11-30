@@ -5,7 +5,7 @@ const FEATURES = [
   { icon: '🎓', title: 'Learn Skills',      desc: 'Courses from zero to pro with certificates', page: 'learn'    },
   { icon: '🛠️', title: 'AI Tools & Bots',  desc: 'Bots that solve real problems for your business', page: 'tools' },
   { icon: '💼', title: 'Find Jobs',         desc: 'Remote & freelance jobs updated daily',      page: 'jobs'     },
-  { icon: '🛍️', title: 'Marketplace',      desc: 'Digital products, templates & tools',         page: 'market'   },
+  { icon: '🛍️', title: 'Marketplace',      desc: 'Digital products, templates & tools',         page: 'store'   },
   { icon: '💵', title: 'Earn Money',        desc: 'Promote products and get paid every Friday',  page: 'earnings' },
   { icon: '👥', title: 'Community',         desc: 'Connect with 1000+ earners and builders',     page: 'community'},
 ]
