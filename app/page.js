@@ -14,6 +14,7 @@ import CoachingPage from '../components/pages/CoachingPage'
 import StorePage from '../components/pages/StorePage'
 import EarningsPage from '../components/pages/EarningsPage'
 import MyLearningPage from '../components/pages/MyLearningPage'
+import AdminPage from '../components/pages/AdminPage'
 
 function PageLoader() {
   return (
@@ -60,6 +61,7 @@ export default function App() {
       case 'jobs':        return <JobsPage />
       case 'earnings':    return <EarningsPage />
       case 'my_learning': return <MyLearningPage />
+      case 'admin':      return <AdminPage />
 
       // Still coming
       case 'chatbot':
@@ -68,7 +70,6 @@ export default function App() {
       case 'market':
       case 'tasks':
       case 'verify':
-      case 'admin':
         return <ComingSoonPage name={page} />
 
       default:
