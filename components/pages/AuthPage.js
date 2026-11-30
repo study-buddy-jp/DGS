@@ -1,7 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { useApp } from '../../lib/context'
-import { login, signup } from '../../lib/auth'
+import { login, signup, verifyEmail, resendVerification } from '../../lib/auth'
 
 const inputStyle = {
   width: '100%', boxSizing: 'border-box', background: '#0f172a',
@@ -40,6 +40,9 @@ export default function AuthPage({ mode = 'login' }) {
   const [alerts, setAlerts] = useState(true)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [verificationPending, setVerificationPending] = useState(false)
+  const [verificationCode, setVerificationCode] = useState('')
+  const [resending, setResending] = useState(false)
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -85,6 +88,10 @@ export default function AuthPage({ mode = 'login' }) {
       if (res.ok) {
         ctxLogin(res.user)
         navigate('home')
+      } else if (res.verificationRequired) {
+        setEmail(res.email || email.trim())
+        setVerificationPending(true)
+        setError(res.error || 'Check your email for the six-digit verification code.')
       } else {
         setError(res.error || (isLogin ? 'Login failed' : 'Sign up failed'))
       }
@@ -95,8 +102,42 @@ export default function AuthPage({ mode = 'login' }) {
     }
   }
 
+  async function handleVerify(e) {
+    e.preventDefault()
+    setError('')
+    setLoading(true)
+    try {
+      const res = await verifyEmail(email.trim(), verificationCode.trim())
+      if (res.ok) {
+        ctxLogin(res.user)
+        navigate('home')
+      } else {
+        setError(res.error || 'Verification failed')
+      }
+    } catch {
+      setError('We could not reach the server. Please try again.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function handleResend() {
+    setError('')
+    setResending(true)
+    try {
+      const res = await resendVerification(email.trim())
+      setError(res.ok ? 'A new code has been sent. Check your inbox and spam folder.' : res.error)
+    } catch {
+      setError('We could not reach the server. Please try again.')
+    } finally {
+      setResending(false)
+    }
+  }
+
   function switchMode() {
     setIsLogin(!isLogin)
+    setVerificationPending(false)
+    setVerificationCode('')
     setError('')
   }
 
@@ -123,12 +164,35 @@ export default function AuthPage({ mode = 'login' }) {
         border: '1px solid #334155', padding: '28px 24px',
       }}>
         <h2 style={{ fontSize: 20, fontWeight: 800, color: '#f1f5f9', marginBottom: 4 }}>
-          {isLogin ? 'Welcome back' : 'Create your account'}
+          {verificationPending ? 'Verify your email' : (isLogin ? 'Welcome back' : 'Create your account')}
         </h2>
         <p style={{ fontSize: 13, color: '#64748b', marginBottom: 24 }}>
-          {isLogin ? 'Sign in to continue' : 'Complete the details below to register.'}
+          {verificationPending
+            ? `Enter the six-digit code sent to ${email}. The code expires after 15 minutes.`
+            : (isLogin ? 'Sign in to continue' : 'Complete the details below to register.')}
         </p>
 
+        {verificationPending ? (
+          <form onSubmit={handleVerify} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div>
+              <label style={labelStyle}>Email verification code</label>
+              <input type="text" inputMode="numeric" autoComplete="one-time-code"
+                value={verificationCode} onChange={e => setVerificationCode(e.target.value.replace(/\\D/g, '').slice(0, 6))}
+                placeholder="000000" required minLength={6} maxLength={6}
+                style={{ ...inputStyle, letterSpacing: 8, textAlign: 'center', fontSize: 20 }} />
+            </div>
+            {error && <div role="alert" style={{ background: '#450a0a', border: '1px solid #991b1b', borderRadius: 10, padding: '10px 14px', color: '#fca5a5', fontSize: 13 }}>{error}</div>}
+            <button type="submit" disabled={loading || verificationCode.length !== 6} style={{ background: loading ? '#1e3a8a' : '#2563eb', color: '#fff', fontWeight: 800, fontSize: 15, padding: 14, borderRadius: 12, border: 'none', cursor: loading ? 'not-allowed' : 'pointer' }}>
+              {loading ? 'Verifying…' : 'Verify Email →'}
+            </button>
+            <button type="button" onClick={handleResend} disabled={resending} style={{ background: 'none', border: 'none', color: '#60a5fa', fontWeight: 700, cursor: resending ? 'not-allowed' : 'pointer' }}>
+              {resending ? 'Sending…' : 'Resend verification code'}
+            </button>
+            <button type="button" onClick={() => { setVerificationPending(false); setVerificationCode(''); setError('') }} style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer' }}>
+              Use a different email / go back
+            </button>
+          </form>
+        ) : (
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           {!isLogin && (
             <>
@@ -226,8 +290,9 @@ export default function AuthPage({ mode = 'login' }) {
             {loading ? 'Please wait…' : (isLogin ? 'Sign In →' : 'Create Account →')}
           </button>
         </form>
+        )}
 
-        <div style={{ textAlign: 'center', marginTop: 20 }}>
+        {!verificationPending && <div style={{ textAlign: 'center', marginTop: 20 }}>
           <span style={{ fontSize: 13, color: '#64748b' }}>
             {isLogin ? "Don't have an account? " : 'Already have an account? '}
           </span>
@@ -235,7 +300,7 @@ export default function AuthPage({ mode = 'login' }) {
             background: 'none', border: 'none', color: '#2563eb',
             fontWeight: 700, fontSize: 13, cursor: 'pointer',
           }}>{isLogin ? 'Sign up free' : 'Sign in'}</button>
-        </div>
+        </div>}
       </div>
 
       <button type="button" onClick={() => navigate('home')} style={{
