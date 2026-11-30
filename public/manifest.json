@@ -9,7 +9,13 @@
   "background_color": "#080f20",
   "theme_color": "#2563eb",
   "orientation": "portrait",
+  "categories": ["business", "education", "productivity"],
   "icons": [
-    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+    { "src": "/icon.svg", "sizes": "192x192 512x512", "type": "image/svg+xml", "purpose": "any maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Marketplace", "short_name": "Store", "url": "/?page=store", "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }] },
+    { "name": "AI Tools", "short_name": "Tools", "url": "/?page=tools", "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }] },
+    { "name": "Learn Skills", "short_name": "Learn", "url": "/?page=learn", "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }] }
   ]
 }
