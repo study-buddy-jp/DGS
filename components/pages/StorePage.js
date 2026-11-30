@@ -4,10 +4,16 @@ import { useApp } from '../../lib/context'
 import { post } from '../../lib/api'
 import { formatKes } from '../../lib/currency'
 
+function getStoreReferral(productId) {
+  try {
+    const saved = JSON.parse(localStorage.getItem('dgs_referral') || 'null')
+    return saved && String(saved.product_id) === String(productId) ? saved.ref : ''
+  } catch { return '' }
+}
+
 export default function StorePage() {
   const { user, navigate } = useApp()
   const [products, setProducts] = useState([])
-  const [affiliateProducts, setAffiliateProducts] = useState([])
   const [promoting, setPromoting] = useState('')
   const [shareLinks, setShareLinks] = useState({})
   const [loading, setLoading] = useState(true)
@@ -20,10 +26,9 @@ export default function StorePage() {
   const [message, setMessage] = useState('')
 
   useEffect(() => {
-    Promise.all([post('/store/list', {}), post('/affiliate/list', { status: 'active' })]).then(([store, affiliate]) => {
+    post('/store/list', {}).then(store => {
       if (store.ok) setProducts(store.products || [])
       else setError(store.error || 'Could not load the store.')
-      if (affiliate.ok) setAffiliateProducts(affiliate.products || [])
     }).finally(() => setLoading(false))
   }, [user])
 
@@ -45,7 +50,8 @@ export default function StorePage() {
     const phone = phones[product.id] || ''
     if (!phone.trim()) { setMessage('Enter the M-Pesa phone number for this product first.'); return }
     setBusy(true); setMessage('')
-    const r = await post('/pay', { skill: `PROD:${product.id}`, phone })
+    const referral = getStoreReferral(product.id)
+    const r = await post('/pay', { skill: `PROD:${product.id}`, phone, ...(referral ? { ref: referral } : {}) })
     setBusy(false)
     if (r.ok && r.checkout_id) setMessage(`M-Pesa prompt sent to ${phone}. Check that phone and enter your M-Pesa PIN to approve the payment. Your purchase will unlock after confirmation.`)
     else if (r.ok && r.already_paid) setMessage('This product is already in your purchases. Refresh the store.')
@@ -60,7 +66,7 @@ export default function StorePage() {
     const registered = await post('/affiliate/ref/register', { product_id: product.id })
     setPromoting('')
     if (registered.ok && registered.ref_username) {
-      const link = `https://skillsacademy.onrender.com/?page=affiliate&ref=${encodeURIComponent(registered.ref_username)}&pid=${encodeURIComponent(product.id)}`
+      const link = `https://dgs1.vercel.app/?ref=${encodeURIComponent(registered.ref_username)}&pid=${encodeURIComponent(product.id)}`
       setShareLinks(current => ({ ...current, [product.id]: link }))
       setMessage(`Your promotion link for ${product.title} is ready. Copy and share it.`)
     } else setMessage(registered.error || 'You are registered, but the promotion link could not be generated.')
@@ -69,7 +75,8 @@ export default function StorePage() {
   async function buyCard(product) {
     if (!user) { navigate('login'); return }
     setBusy(true); setMessage('')
-    const r = await post('/pay/card', { skill: `PROD:${product.id}`, back: 'app' })
+    const referral = getStoreReferral(product.id)
+    const r = await post('/pay/card', { skill: `PROD:${product.id}`, back: 'app', ...(referral ? { ref: referral } : {}) })
     setBusy(false)
     if (r.ok && r.url) window.open(r.url, '_blank', 'noopener,noreferrer')
     else setMessage(r.error || 'Card payment is not available right now.')
