@@ -17,7 +17,6 @@ export default function AuthPage({ mode = 'login' }) {
   const { login: ctxLogin, navigate } = useApp()
   const [isLogin, setIsLogin] = useState(mode === 'login')
   const [name, setName] = useState('')
-  const [nationalId, setNationalId] = useState('')
   const [phone, setPhone] = useState('')
   const [goal, setGoal] = useState('')
   const [email, setEmail] = useState('')
@@ -56,7 +55,6 @@ export default function AuthPage({ mode = 'login' }) {
             email: email.trim(),
             password,
             adult,
-            national_id: nationalId.trim(),
             phone: phone.trim(),
             goal: goal.trim(),
             alerts,
@@ -116,12 +114,6 @@ export default function AuthPage({ mode = 'login' }) {
                 <input type="text" autoComplete="name" value={name}
                   onChange={e => setName(e.target.value)} placeholder="Your full name"
                   required minLength={2} maxLength={60} style={inputStyle} />
-              </div>
-              <div>
-                <label style={labelStyle}>National ID</label>
-                <input type="text" autoComplete="off" value={nationalId}
-                  onChange={e => setNationalId(e.target.value)} placeholder="National ID number"
-                  required style={inputStyle} />
               </div>
               <div>
                 <label style={labelStyle}>M-Pesa Phone Number</label>
