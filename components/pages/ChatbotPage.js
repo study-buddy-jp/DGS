@@ -104,7 +104,7 @@ export default function ChatbotPage() {
           {input('payment_url','Payment / ordering link','https://…')}
         </section>
         <section style={panel}><h2>2. Choose your subscription plan</h2><p style={muted}>You can subscribe after launching the chatbot.</p>
-          {PLANS.map(p=><label key={p.id} style={{display:'flex',gap:10,alignItems:'center',padding:11,marginTop:8,background:'#0f172a',borderRadius:9}}><input type="radio" checked={plan===p.id} onChange={()=>setPlan(p.id)}/><strong>{p.name} — {p.price}</strong></label>)}
+          {PLANS.map(p=><label key={p.id} style={{display:'flex',gap:10,alignItems:'center',padding:11,marginTop:8,background:'#0f172a',borderRadius:9}}><input type="radio" checked={plan===p.id} onChange={()=>{setPlan(p.id);setForm(old=>({...old,plan:p.id}))}}/><strong>{p.name} — {p.price}</strong></label>)}
         </section>
         <button disabled={saving} type="submit" style={{width:'100%',padding:15,border:0,borderRadius:10,background:'#2563eb',color:'#fff',fontWeight:800}}>{saving?'Launching…':'Launch my chatbot'}</button>
       </form> : <>
