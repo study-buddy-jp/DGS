@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react'
 import { useApp } from '../../lib/context'
 import { post } from '../../lib/api'
+import { formatKes } from '../../lib/currency'
 
 export default function StorePage() {
   const { user, navigate } = useApp()
@@ -11,7 +12,7 @@ export default function StorePage() {
   const [kind, setKind] = useState('All')
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState(null)
-  const [phone, setPhone] = useState('')
+  const [phones, setPhones] = useState({})
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
 
@@ -37,7 +38,8 @@ export default function StorePage() {
 
   async function buyMpesa(product) {
     if (!user) { navigate('login'); return }
-    if (!phone.trim()) { setMessage('Enter your M-Pesa phone number first.'); return }
+    const phone = phones[product.id] || ''
+    if (!phone.trim()) { setMessage('Enter the M-Pesa phone number for this product first.'); return }
     setBusy(true); setMessage('')
     const r = await post('/pay', { skill: `PROD:${product.id}`, phone })
     setBusy(false)
@@ -83,12 +85,12 @@ export default function StorePage() {
                 {p.owned && <span style={{ color: '#86efac', fontSize: 11, fontWeight: 800 }}>OWNED</span>}
               </div>
               {p.description && <p style={{ fontSize: 12, color: '#94a3b8', lineHeight: 1.5 }}>{p.description}</p>}
-              <div style={{ fontSize: 16, fontWeight: 900, color: '#4ade80', margin: '10px 0' }}>KES {Number(p.price_kes || 0).toLocaleString()}</div>
+              <div style={{ fontSize: 16, fontWeight: 900, color: '#4ade80', margin: '10px 0' }}>{formatKes(p.price_kes)}</div>
               {p.owned ? (
                 <button disabled={busy} onClick={() => download(p)} style={{ width: '100%', background: '#166534', color: '#fff', border: 0, borderRadius: 10, padding: 11, fontWeight: 700, cursor: 'pointer' }}>Download / Open</button>
               ) : (
                 <>
-                  <input value={phone} onChange={e => setPhone(e.target.value)} placeholder="M-Pesa number (07…)" style={{ width: '100%', boxSizing: 'border-box', marginBottom: 8, background: '#0f172a', border: '1px solid #334155', borderRadius: 9, padding: 10, color: '#f1f5f9' }} />
+                  <input value={phones[p.id] || ''} onChange={e => setPhones(current => ({ ...current, [p.id]: e.target.value }))} placeholder="M-Pesa number (07…)" style={{ width: '100%', boxSizing: 'border-box', marginBottom: 8, background: '#0f172a', border: '1px solid #334155', borderRadius: 9, padding: 10, color: '#f1f5f9' }} />
                   <div style={{ display: 'flex', gap: 8 }}>
                     <button disabled={busy} onClick={() => buyMpesa(p)} style={{ flex: 1, background: '#15803d', color: '#fff', border: 0, borderRadius: 10, padding: 11, fontWeight: 700, cursor: 'pointer' }}>Buy with M-Pesa</button>
                     <button disabled={busy} onClick={() => buyCard(p)} style={{ flex: 1, background: '#1d4ed8', color: '#fff', border: 0, borderRadius: 10, padding: 11, fontWeight: 700, cursor: 'pointer' }}>Card</button>
