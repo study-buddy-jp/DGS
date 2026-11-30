@@ -12,6 +12,7 @@ export default function StorePage() {
   const [shareLinks, setShareLinks] = useState({})
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [marketTab, setMarketTab] = useState('shop')
   const [kind, setKind] = useState('All')
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState(null)
@@ -89,8 +90,13 @@ export default function StorePage() {
         {kinds.map(k => <button key={k} onClick={() => setKind(k)} style={{ background: kind === k ? '#2563eb' : '#1e293b', color: kind === k ? '#fff' : '#94a3b8', border: '1px solid #334155', borderRadius: 20, padding: '6px 14px', fontSize: 12, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>{k}</button>)}
       </div>
 
+      <div style={{ display: 'flex', gap: 8, padding: '8px 16px 14px' }}>
+        <button onClick={() => setMarketTab('shop')} style={{ flex: 1, background: marketTab === 'shop' ? '#2563eb' : '#1e293b', color: '#fff', border: '1px solid #334155', borderRadius: 10, padding: 11, fontWeight: 800, cursor: 'pointer' }}>🛒 Buy Products</button>
+        <button onClick={() => setMarketTab('promote')} style={{ flex: 1, background: marketTab === 'promote' ? '#15803d' : '#1e293b', color: '#fff', border: '1px solid #334155', borderRadius: 10, padding: 11, fontWeight: 800, cursor: 'pointer' }}>📣 Promote & Earn</button>
+      </div>
+
       <div style={{ padding: '0 16px' }}>
-        {affiliateProducts.length > 0 && <section style={{ marginBottom: 22 }}>
+        {marketTab === 'promote' && (affiliateProducts.length > 0 ? <section style={{ marginBottom: 22 }}>
           <h2 style={{ color: '#f1f5f9', fontSize: 17, fontWeight: 900, margin: '8px 0 6px' }}>📣 Promote & Earn</h2>
           <p style={{ color: '#94a3b8', fontSize: 12, margin: '0 0 12px' }}>Choose a community product, press Promote, and get your own referral link to share.</p>
           {affiliateProducts.map(product => <div key={product.id} style={{ background: '#102d27', border: '1px solid #166534', borderRadius: 12, padding: 14, marginBottom: 10 }}>
@@ -101,7 +107,8 @@ export default function StorePage() {
             <button disabled={promoting === product.id} onClick={() => promoteProduct(product)} style={{ width: '100%', background: '#15803d', color: '#fff', border: 0, borderRadius: 9, padding: 10, fontWeight: 800, cursor: 'pointer' }}>{promoting === product.id ? 'Preparing your link…' : shareLinks[product.id] ? 'Refresh promotion link' : '📣 Promote this product'}</button>
             {shareLinks[product.id] && <div style={{ marginTop: 10 }}><input readOnly value={shareLinks[product.id]} onFocus={e => e.target.select()} style={{ width: '100%', boxSizing: 'border-box', background: '#0f172a', color: '#bfdbfe', border: '1px solid #334155', borderRadius: 8, padding: 9, fontSize: 11 }} /><button onClick={() => { navigator.clipboard?.writeText(shareLinks[product.id]); setMessage('Promotion link copied.') }} style={{ marginTop: 7, width: '100%', background: '#1d4ed8', color: '#fff', border: 0, borderRadius: 8, padding: 9, fontWeight: 700 }}>Copy promotion link</button></div>}
           </div>)}
-        </section>}
+        </section> : <div style={{ color: '#94a3b8', padding: 20, textAlign: 'center' }}>No products are currently available for promotion.</div>)}
+        {marketTab === 'shop' && <>
         {error && <div style={{ color: '#fca5a5', fontSize: 13, padding: 10 }}>{error}</div>}
         {loading ? <div style={{ textAlign: 'center', padding: 48, color: '#64748b' }}>Loading store…</div> :
           filtered.length === 0 ? <div style={{ textAlign: 'center', padding: 56, color: '#64748b' }}>No products available in this category yet.</div> :
@@ -130,6 +137,7 @@ export default function StorePage() {
             </div>
           ))
         }
+        </>}
         {message && <div role="status" style={{ marginTop: 12, background: '#1e293b', border: '1px solid #334155', borderRadius: 10, padding: 12, color: '#bfdbfe', fontSize: 13 }}>{message}</div>}
       </div>
     </div>
