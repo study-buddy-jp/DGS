@@ -1,248 +1,139 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useApp } from '../../lib/context'
 import { post } from '../../lib/api'
 
-const EMPTY = {
-  business_name: '', description: '', products: '', hours: '',
-  contact: '', language: 'English', payment_url: '', plan: 'starter',
-}
+const EMPTY = { business_name:'', description:'', products:'', hours:'', contact:'', language:'English', payment_url:'', plan:'starter' }
 const PLANS = [
-  { id: 'starter', name: 'Starter', price: 'KSh 500 / month', detail: 'For getting started' },
-  { id: 'growth', name: 'Growth', price: 'KSh 1,500 / month', detail: 'For growing businesses' },
-  { id: 'pro', name: 'Pro', price: 'KSh 3,000 / month', detail: 'For busy businesses' },
+  { id:'starter', name:'Starter', price:'KSh 500 / month' },
+  { id:'growth', name:'Growth', price:'KSh 1,500 / month' },
+  { id:'pro', name:'Pro', price:'KSh 3,000 / month' },
 ]
-const fieldStyle = {
-  width: '100%', background: '#0f172a', border: '1px solid #334155',
-  borderRadius: 11, padding: '12px 13px', color: '#f1f5f9',
-  fontSize: 14, outline: 'none', boxSizing: 'border-box',
-}
-const labelStyle = {
-  display: 'block', color: '#cbd5e1', fontSize: 12,
-  fontWeight: 700, marginBottom: 7,
-}
-const cardStyle = {
-  background: '#1e293b', border: '1px solid #334155',
-  borderRadius: 16, padding: 16, marginBottom: 14,
+const field = { width:'100%', background:'#0f172a', border:'1px solid #334155', borderRadius:10, padding:12, color:'#f1f5f9', fontSize:14, boxSizing:'border-box' }
+const panel = { background:'#1e293b', border:'1px solid #334155', borderRadius:14, padding:15, marginBottom:13 }
+const muted = { color:'#94a3b8', fontSize:12 }
+
+function rowsFromProducts(raw) {
+  return String(raw || '').split('\n').map(x => x.trim()).filter(Boolean).map(line => {
+    const parts = line.match(/^(.*?)\s+(?:-|—|:)\s+(.+)$/)
+    return parts ? [parts[1], parts[2]] : [line, 'Not specified']
+  })
 }
 
 export default function ChatbotPage() {
   const { user, navigate } = useApp()
-  const [form, setForm] = useState(EMPTY)
-  const [chatUrl, setChatUrl] = useState('')
-  const [stats, setStats] = useState({ total: 0, today: 0 })
-  const [loading, setLoading] = useState(true)
-  const [saving, setSaving] = useState(false)
-  const [notice, setNotice] = useState('')
-  const [error, setError] = useState('')
-  const [copied, setCopied] = useState(false)
-  const [paymentPhone, setPaymentPhone] = useState('')
-  const [paying, setPaying] = useState(false)
-  const [paymentMessage, setPaymentMessage] = useState('')
+  const [form,setForm] = useState(EMPTY), [bot,setBot] = useState(null), [url,setUrl] = useState('')
+  const [stats,setStats] = useState({total:0,today:0}), [conversations,setConversations] = useState([]), [payments,setPayments] = useState([])
+  const [loading,setLoading] = useState(true), [saving,setSaving] = useState(false), [editing,setEditing] = useState(false)
+  const [error,setError] = useState(''), [notice,setNotice] = useState(''), [copied,setCopied] = useState(false)
+  const [plan,setPlan] = useState('starter'), [phone,setPhone] = useState(''), [paying,setPaying] = useState(false), [paymentMessage,setPaymentMessage] = useState('')
 
-  useEffect(() => {
-    let alive = true
-    async function load() {
-      if (!user) { setLoading(false); return }
-      const [mine, count] = await Promise.all([
-        post('/chatbot/mine', {}),
-        post('/chatbot/stats', {}),
-      ])
-      if (!alive) return
-      if (mine.ok && mine.exists && mine.chatbot) {
-        const saved = mine.chatbot
-        setForm({
-          business_name: saved.business_name || '',
-          description: saved.description || '',
-          products: saved.products || '',
-          hours: saved.hours || '',
-          contact: saved.contact || '',
-          language: saved.language || 'English',
-          payment_url: saved.payment_url || '',
-          plan: saved.plan || 'starter',
-        })
-        setChatUrl(saved.chat_url || '')
-      } else if (!mine.ok) {
-        setError(mine.error || 'Could not load your chatbot profile.')
-      }
-      if (count.ok) setStats({ total: count.total || 0, today: count.today || 0 })
-      setLoading(false)
-    }
-    load()
-    return () => { alive = false }
-  }, [user])
-
-  function update(key, value) {
-    setForm(current => ({ ...current, [key]: value }))
-  }
-
-  async function save(e) {
-    e.preventDefault()
-    setError('')
-    setNotice('')
-    setCopied(false)
-    setSaving(true)
-    const result = await post('/chatbot/register', form)
-    setSaving(false)
-    if (!result.ok) {
-      setError(result.error || 'Could not save your business details. Please try again.')
-      return
-    }
-    setChatUrl(result.chat_url || '')
-    setNotice('Your business chat page is ready. Copy the link and share it with customers.')
-  }
-
-  async function subscribe(method) {
-    if (!user) { navigate('login'); return }
-    if (method === 'mpesa' && !paymentPhone.trim()) {
-      setPaymentMessage('Enter the M-Pesa phone number for the subscription.')
-      return
-    }
-    setPaying(true); setPaymentMessage('')
-    const result = method === 'mpesa'
-      ? await post('/chatbot/subscribe', { plan: form.plan, phone: paymentPhone })
-      : await post('/chatbot/subscribe/card', { plan: form.plan })
-    setPaying(false)
-    if (result.ok && method === 'card' && result.url) {
-      window.location.assign(result.url)
-    } else if (result.ok && result.checkout_id) {
-      setPaymentMessage(`M-Pesa prompt sent to ${paymentPhone}. Approve it on your phone; your ${form.plan} subscription activates after payment confirmation.`)
-    } else {
-      setPaymentMessage(result.error || 'Could not start the subscription payment.')
-    }
-  }
-
-  async function copyLink() {
-    if (!chatUrl) return
+  const refresh = useCallback(async () => {
+    if (!user) { setLoading(false); return }
+    setLoading(true); setError('')
     try {
-      await navigator.clipboard.writeText(chatUrl)
-      setCopied(true)
-      setNotice('Link copied. You can paste it into WhatsApp, Facebook, Instagram, or your website.')
-    } catch {
-      setError('Copy was blocked by your browser. Select the link and copy it manually.')
-    }
+      const [mine,count] = await Promise.all([post('/chatbot/mine',{}),post('/chatbot/stats',{})])
+      if (!mine.ok) throw new Error(mine.error || 'Could not load chatbot profile.')
+      if (mine.exists && mine.chatbot) {
+        const saved = mine.chatbot
+        setBot(saved); setUrl(saved.chat_url || '')
+        setForm({ business_name:saved.business_name||'', description:saved.description||'', products:saved.products||'', hours:saved.hours||'', contact:saved.contact||'', language:saved.language||'English', payment_url:saved.payment_url||'', plan:saved.plan||'starter' })
+        setPlan(saved.plan || 'starter')
+        const [messages,history] = await Promise.all([post('/chatbot/conversations',{}),post('/chatbot/payments',{})])
+        if (messages.ok) setConversations(messages.conversations || [])
+        if (history.ok) setPayments(history.payments || [])
+      } else { setBot(null); setUrl('') }
+      if (count.ok) setStats({total:count.total||0,today:count.today||0})
+    } catch (e) { setError(e.message || 'Unable to load chatbot dashboard.') }
+    finally { setLoading(false) }
+  },[user])
+  useEffect(() => { refresh() },[refresh])
+
+  function change(k,v) { setForm(old => ({...old,[k]:v})) }
+  async function save(e) {
+    if (e) e.preventDefault()
+    setSaving(true); setError(''); setNotice('')
+    const result = await post('/chatbot/register',form)
+    setSaving(false)
+    if (!result.ok) { setError(result.error || 'Could not save business details.'); return }
+    setUrl(result.chat_url || url); setNotice('Business information saved. Your chatbot link remains the same.'); setEditing(false)
+    await refresh()
+  }
+  async function subscribe(method) {
+    if (!bot) { setPaymentMessage('Create your chatbot first. Setup and subscription payment are separate steps.'); return }
+    if (method === 'mpesa' && !phone.trim()) { setPaymentMessage('Enter the M-Pesa phone number.'); return }
+    setPaying(true); setPaymentMessage('')
+    const result = method === 'mpesa' ? await post('/chatbot/subscribe',{plan,phone}) : await post('/chatbot/subscribe/card',{plan})
+    setPaying(false)
+    if (result.ok && method === 'card' && result.url) window.location.assign(result.url)
+    else if (result.ok && result.checkout_id) setPaymentMessage('M-Pesa prompt sent. Approve it on your phone. The plan activates only after payment confirmation. Refresh this dashboard to see the updated status.')
+    else setPaymentMessage(result.error || 'Could not start payment.')
+  }
+  async function copy() {
+    try { await navigator.clipboard.writeText(url); setCopied(true); setNotice('Chat link copied. Share it with customers.') }
+    catch { setError('Copy was blocked. Select the link and copy it manually.') }
   }
 
-  if (loading) {
-    return <main style={{ minHeight: '100vh', background: '#0f172a', color: '#cbd5e1', display: 'grid', placeItems: 'center' }}>Loading your chatbot…</main>
-  }
+  const active = Boolean(bot?.plan_expires && bot.plan_expires >= new Date().toISOString().slice(0,10))
+  const expiry = bot?.plan_expires ? new Date(bot.plan_expires + 'T00:00:00').toLocaleDateString() : 'Not activated'
+  const products = useMemo(() => rowsFromProducts(form.products),[form.products])
 
-  if (!user) {
-    return (
-      <main style={{ minHeight: '100vh', background: '#0f172a', color: '#f1f5f9', padding: 24, paddingBottom: 100 }}>
-        <h1 style={{ fontSize: 22, fontWeight: 900 }}>🤖 AI Chatbot Builder</h1>
-        <p style={{ color: '#94a3b8', margin: '12px 0 20px' }}>Sign in to set up and manage your business chat page.</p>
-        <button onClick={() => navigate('login')} style={{ background: '#2563eb', color: '#fff', border: 0, borderRadius: 12, padding: '13px 20px', fontWeight: 800 }}>Sign in</button>
-      </main>
-    )
-  }
+  if (loading) return <main style={{minHeight:'100vh',background:'#0f172a',color:'#fff',display:'grid',placeItems:'center'}}>Loading chatbot…</main>
+  if (!user) return <main style={{background:'#0f172a',color:'#fff',padding:24}}><h1>Business chatbot</h1><button onClick={()=>navigate('login')}>Sign in</button></main>
 
-  return (
-    <main style={{ minHeight: '100vh', background: '#0f172a', color: '#f1f5f9', paddingBottom: 100 }}>
-      <header style={{ padding: '23px 20px 17px', borderBottom: '1px solid #1e293b' }}>
-        <button onClick={() => navigate('tools')} style={{ background: 'none', border: 0, color: '#93c5fd', padding: 0, marginBottom: 12, cursor: 'pointer' }}>← Tools & Services</button>
-        <h1 style={{ fontSize: 22, fontWeight: 900 }}>🤖 AI Chatbot Builder</h1>
-        <p style={{ color: '#94a3b8', fontSize: 13, marginTop: 5 }}>Create a branded website-style chat page that answers your customers 24/7.</p>
-      </header>
+  const input = (key,label,placeholder,multiline=false) => <div style={{marginBottom:12}}><label style={{display:'block',fontSize:12,fontWeight:700,color:'#cbd5e1',marginBottom:6}}>{label}</label>{multiline ? <textarea style={{...field,minHeight:key==='products'?120:80}} value={form[key]} onChange={e=>change(key,e.target.value)} placeholder={placeholder} required={key==='products'}/> : <input style={field} type={key==='payment_url'?'url':'text'} value={form[key]} onChange={e=>change(key,e.target.value)} placeholder={placeholder} required={key==='business_name'}/>}</div>
 
-      <div style={{ padding: 16, maxWidth: 720, margin: '0 auto' }}>
-        <section style={cardStyle}>
-          <h2 style={{ fontSize: 15, fontWeight: 800, marginBottom: 12 }}>Your chatbot activity</h2>
-          <div style={{ display: 'flex', gap: 12 }}>
-            <div style={{ flex: 1, background: '#0f172a', borderRadius: 12, padding: 13 }}>
-              <div style={{ color: '#94a3b8', fontSize: 11 }}>Total customer messages</div>
-              <div style={{ fontSize: 24, fontWeight: 900, marginTop: 4 }}>{stats.total}</div>
-            </div>
-            <div style={{ flex: 1, background: '#0f172a', borderRadius: 12, padding: 13 }}>
-              <div style={{ color: '#94a3b8', fontSize: 11 }}>Today</div>
-              <div style={{ fontSize: 24, fontWeight: 900, marginTop: 4 }}>{stats.today}</div>
-            </div>
+  return <main style={{minHeight:'100vh',background:'#0f172a',color:'#f1f5f9',paddingBottom:100}}>
+    <header style={{padding:'22px 18px',borderBottom:'1px solid #1e293b'}}>
+      <button onClick={()=>navigate('tools')} style={{background:'none',border:0,color:'#93c5fd',padding:0,marginBottom:12}}>← Tools & Services</button>
+      <h1 style={{fontSize:22,fontWeight:900}}>{bot ? form.business_name + ' chatbot dashboard' : 'Set up your business chatbot'}</h1>
+      <p style={{...muted,marginTop:6}}>{bot ? 'Manage your assistant, customer enquiries and subscription.' : 'Create a separate assistant using only your own business information.'}</p>
+    </header>
+    <div style={{padding:16,maxWidth:740,margin:'0 auto'}}>
+      {error && <p role="alert" style={{background:'#450a0a',color:'#fecaca',padding:12,borderRadius:9}}>{error}</p>}
+      {notice && <p role="status" style={{background:'#052e2b',color:'#99f6e4',padding:12,borderRadius:9}}>{notice}</p>}
+      {!bot ? <form onSubmit={save}>
+        <section style={panel}><h2>1. Business details</h2><p style={muted}>Your bot must only answer from the details you provide here.</p>
+          {input('business_name','Business name *','Your business name')}
+          {input('description','Business description','What does your business do?',true)}
+          {input('products','Products/services and prices *','One per line: Product name - KSh 500',true)}
+          {input('hours','Working hours','Monday–Saturday, 8am–6pm')}
+          {input('contact','WhatsApp contact','+254…')}
+          {input('language','Assistant language','English, Kiswahili…')}
+          {input('payment_url','Payment / ordering link','https://…')}
+        </section>
+        <section style={panel}><h2>2. Choose your subscription plan</h2><p style={muted}>You can subscribe after launching the chatbot.</p>
+          {PLANS.map(p=><label key={p.id} style={{display:'flex',gap:10,alignItems:'center',padding:11,marginTop:8,background:'#0f172a',borderRadius:9}}><input type="radio" checked={plan===p.id} onChange={()=>setPlan(p.id)}/><strong>{p.name} — {p.price}</strong></label>)}
+        </section>
+        <button disabled={saving} type="submit" style={{width:'100%',padding:15,border:0,borderRadius:10,background:'#2563eb',color:'#fff',fontWeight:800}}>{saving?'Launching…':'Launch my chatbot'}</button>
+      </form> : <>
+        <section style={panel}>
+          <h2>Subscription status</h2><p style={{marginTop:8}}><strong style={{color:active?'#4ade80':'#fbbf24'}}>{active?'ACTIVE':bot.plan_expires?'EXPIRED':'NOT ACTIVATED'}</strong></p>
+          <p style={muted}>Plan: {bot.plan || 'starter'} · Expiry: {expiry}</p>
+          <p style={{...muted,marginTop:8}}>Renewal keeps your existing chatbot, business details and share link. You do not need to register again.</p>
+          <div style={{marginTop:12}}><strong style={{fontSize:13}}>Choose a plan to activate or renew</strong>
+            {PLANS.map(p=><label key={p.id} style={{display:'flex',gap:9,alignItems:'center',padding:10,marginTop:7,background:'#0f172a',borderRadius:9}}><input type="radio" checked={plan===p.id} onChange={()=>setPlan(p.id)}/>{p.name} — {p.price}</label>)}
+            <input style={{...field,marginTop:10}} value={phone} onChange={e=>setPhone(e.target.value)} placeholder="M-Pesa phone number"/>
+            <div style={{display:'flex',gap:8,marginTop:9}}><button disabled={paying} onClick={()=>subscribe('mpesa')} style={{flex:1,padding:12,border:0,borderRadius:9,background:'#15803d',color:'#fff',fontWeight:800}}>Renew with M-Pesa</button><button disabled={paying} onClick={()=>subscribe('card')} style={{flex:1,padding:12,border:0,borderRadius:9,background:'#1d4ed8',color:'#fff',fontWeight:800}}>Visa / Card</button></div>
+            {paymentMessage && <p role="status" style={{...muted,marginTop:10,color:'#bfdbfe'}}>{paymentMessage}</p>}
           </div>
         </section>
-
-        <form onSubmit={save}>
-          <section style={cardStyle}>
-            <h2 style={{ fontSize: 16, fontWeight: 850, marginBottom: 5 }}>1. Business profile</h2>
-            <p style={{ color: '#94a3b8', fontSize: 12, marginBottom: 16 }}>This name appears at the top of your customers’ chat page.</p>
-            <div style={{ marginBottom: 13 }}>
-              <label style={labelStyle}>Business name *</label>
-              <input style={fieldStyle} value={form.business_name} onChange={e => update('business_name', e.target.value)} placeholder="e.g. ABC Electronics" maxLength={80} required />
-            </div>
-            <div style={{ marginBottom: 13 }}>
-              <label style={labelStyle}>What does your business do?</label>
-              <textarea style={{ ...fieldStyle, minHeight: 82, resize: 'vertical' }} value={form.description} onChange={e => update('description', e.target.value)} placeholder="Describe your business and the customers you serve." maxLength={500} />
-            </div>
-            <div style={{ marginBottom: 13 }}>
-              <label style={labelStyle}>Products or services, with prices *</label>
-              <textarea style={{ ...fieldStyle, minHeight: 120, resize: 'vertical' }} value={form.products} onChange={e => update('products', e.target.value)} placeholder={'Example:\nSmartphone X - KSh 15,000\nPhone repairs - from KSh 500'} maxLength={1000} required />
-            </div>
-            <div style={{ marginBottom: 13 }}>
-              <label style={labelStyle}>Working hours</label>
-              <input style={fieldStyle} value={form.hours} onChange={e => update('hours', e.target.value)} placeholder="Monday–Saturday, 8am–6pm" maxLength={200} />
-            </div>
-            <div style={{ marginBottom: 13 }}>
-              <label style={labelStyle}>WhatsApp contact number</label>
-              <input style={fieldStyle} value={form.contact} onChange={e => update('contact', e.target.value)} placeholder="+254 7XX XXX XXX" maxLength={200} />
-            </div>
-            <div style={{ marginBottom: 13 }}>
-              <label style={labelStyle}>Language the assistant should use</label>
-              <input style={fieldStyle} value={form.language} onChange={e => update('language', e.target.value)} placeholder="English, Kiswahili, etc." maxLength={40} />
-            </div>
-            <div>
-              <label style={labelStyle}>Payment or ordering link (optional)</label>
-              <input style={fieldStyle} type="url" value={form.payment_url} onChange={e => update('payment_url', e.target.value)} placeholder="https://your-payment-or-order-page.com" maxLength={200} />
-            </div>
-          </section>
-
-          <section style={cardStyle}>
-            <h2 style={{ fontSize: 16, fontWeight: 850, marginBottom: 5 }}>2. Select your intended plan</h2>
-            <p style={{ color: '#94a3b8', fontSize: 12, marginBottom: 13 }}>Choose the plan you intend to subscribe to. Subscription activation is confirmed separately after payment.</p>
-            <div style={{ display: 'grid', gap: 9 }}>
-              {PLANS.map(plan => (
-                <label key={plan.id} style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#0f172a', border: form.plan === plan.id ? '1px solid #3b82f6' : '1px solid #334155', borderRadius: 12, padding: 12, cursor: 'pointer' }}>
-                  <input type="radio" name="plan" value={plan.id} checked={form.plan === plan.id} onChange={() => update('plan', plan.id)} />
-                  <span style={{ flex: 1 }}>
-                    <strong style={{ display: 'block', fontSize: 13 }}>{plan.name} — {plan.price}</strong>
-                    <span style={{ color: '#94a3b8', fontSize: 11 }}>{plan.detail}</span>
-                  </span>
-                </label>
-              ))}
-            </div>
-          </section>
-
-          <section style={cardStyle}>
-            <h2 style={{ fontSize: 16, fontWeight: 850, marginBottom: 5 }}>3. Pay for your subscription</h2>
-            <p style={{ color: '#94a3b8', fontSize: 12, marginBottom: 12 }}>The selected plan is charged monthly in Kenyan shillings.</p>
-            <label style={labelStyle}>M-Pesa phone number</label>
-            <input style={fieldStyle} value={paymentPhone} onChange={e => setPaymentPhone(e.target.value)} placeholder="07XX XXX XXX or +254…" />
-            <div style={{ display: 'flex', gap: 9, marginTop: 12 }}>
-              <button type="button" disabled={paying} onClick={() => subscribe('mpesa')} style={{ flex: 1, background: '#15803d', color: '#fff', border: 0, borderRadius: 10, padding: 12, fontWeight: 800 }}>Pay with M-Pesa</button>
-              <button type="button" disabled={paying} onClick={() => subscribe('card')} style={{ flex: 1, background: '#1d4ed8', color: '#fff', border: 0, borderRadius: 10, padding: 12, fontWeight: 800 }}>Visa / Card</button>
-            </div>
-            {paymentMessage && <div role="status" style={{ color: '#bfdbfe', fontSize: 12, marginTop: 10 }}>{paymentMessage}</div>}
-          </section>
-
-          {error && <div role="alert" style={{ background: '#450a0a', border: '1px solid #991b1b', color: '#fecaca', borderRadius: 11, padding: 12, marginBottom: 12, fontSize: 13 }}>{error}</div>}
-          {notice && <div role="status" style={{ background: '#052e2b', border: '1px solid #0f766e', color: '#99f6e4', borderRadius: 11, padding: 12, marginBottom: 12, fontSize: 13 }}>{notice}</div>}
-
-          <button type="submit" disabled={saving} style={{ width: '100%', background: saving ? '#1e40af' : '#2563eb', color: '#fff', border: 0, borderRadius: 13, padding: 15, fontSize: 15, fontWeight: 850, cursor: saving ? 'wait' : 'pointer' }}>
-            {saving ? 'Saving your business…' : chatUrl ? 'Save changes' : 'Create my business chat page'}
-          </button>
-        </form>
-
-        {chatUrl && (
-          <section style={{ ...cardStyle, marginTop: 14, borderColor: '#2563eb' }}>
-            <div style={{ fontSize: 11, color: '#60a5fa', fontWeight: 800, letterSpacing: .5 }}>YOUR SHAREABLE CHAT LINK</div>
-            <h2 style={{ fontSize: 17, fontWeight: 850, margin: '7px 0' }}>{form.business_name || 'Your business'}</h2>
-            <p style={{ color: '#94a3b8', fontSize: 12, marginBottom: 12 }}>Anyone with this link can open your branded chat page and message your business assistant. Choosing a plan here does not activate a paid subscription.</p>
-            <input readOnly value={chatUrl} onFocus={e => e.target.select()} style={{ ...fieldStyle, fontSize: 12, marginBottom: 10 }} aria-label="Shareable business chat link" />
-            <div style={{ display: 'flex', gap: 9 }}>
-              <button type="button" onClick={copyLink} style={{ flex: 1, background: '#2563eb', color: '#fff', border: 0, borderRadius: 10, padding: 12, fontWeight: 800, cursor: 'pointer' }}>{copied ? '✓ Copied' : 'Copy link'}</button>
-              <a href={chatUrl} target="_blank" rel="noreferrer" style={{ flex: 1, textAlign: 'center', textDecoration: 'none', background: '#334155', color: '#f1f5f9', borderRadius: 10, padding: 12, fontWeight: 800 }}>Preview page ↗</a>
-            </div>
-          </section>
-        )}
-      </div>
-    </main>
-  )
+        <section style={panel}><h2>Your chatbot link</h2><input readOnly value={url} style={{...field,marginTop:10,fontSize:12}}/><div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:9}}>
+          <button onClick={copy} style={{flex:1,padding:11,border:0,borderRadius:9,background:'#2563eb',color:'#fff'}}>{copied?'Copied':'Copy link'}</button>
+          <a href={url} target="_blank" rel="noreferrer" style={{flex:1,textAlign:'center',padding:11,borderRadius:9,background:'#334155',color:'#fff',textDecoration:'none'}}>Test / open chat ↗</a>
+          <a href={'https://wa.me/?text='+encodeURIComponent('Chat with '+form.business_name+': '+url)} target="_blank" rel="noreferrer" style={{flex:1,textAlign:'center',padding:11,borderRadius:9,background:'#166534',color:'#fff',textDecoration:'none'}}>Share on WhatsApp</a>
+        </div></section>
+        <section style={panel}><h2>Activity statistics</h2><div style={{display:'flex',gap:10,marginTop:10}}><div style={{flex:1,background:'#0f172a',padding:12,borderRadius:9}}>Total messages<br/><strong style={{fontSize:24}}>{stats.total}</strong></div><div style={{flex:1,background:'#0f172a',padding:12,borderRadius:9}}>Today<br/><strong style={{fontSize:24}}>{stats.today}</strong></div></div></section>
+        <section style={panel}><h2>Products and services</h2><table style={{width:'100%',marginTop:9,borderCollapse:'collapse',fontSize:13}}><thead><tr><th style={{textAlign:'left',padding:8}}>Product / service</th><th style={{textAlign:'left',padding:8}}>Price</th></tr></thead><tbody>{products.map((r,i)=><tr key={i}><td style={{padding:8,borderTop:'1px solid #334155'}}>{r[0]}</td><td style={{padding:8,borderTop:'1px solid #334155'}}>{r[1]}</td></tr>)}</tbody></table></section>
+        <section style={panel}><h2>Recent customer enquiries</h2><button onClick={refresh} style={{marginTop:8,padding:8,background:'#334155',color:'#fff',border:0,borderRadius:8}}>Refresh</button>
+          {conversations.length ? conversations.map((c,i)=><div key={c.id||i} style={{borderTop:'1px solid #334155',padding:'10px 0',fontSize:13}}><small style={muted}>{c.ts?new Date(c.ts*1000).toLocaleString():''}</small><p><b>Customer:</b> {c.message}</p><p style={{color:'#cbd5e1'}}><b>Assistant:</b> {c.reply}</p></div>) : <p style={muted}>No enquiries yet. Test your chat using the link above.</p>}
+        </section>
+        <section style={panel}><h2>Business settings</h2>{!editing ? <button onClick={()=>setEditing(true)} style={{marginTop:10,padding:11,border:0,borderRadius:9,background:'#334155',color:'#fff'}}>Edit business information</button> : <form onSubmit={save}>
+          {input('business_name','Business name','')}{input('description','Description','',true)}{input('products','Products and prices','',true)}{input('hours','Working hours','')}{input('contact','WhatsApp contact','')}{input('language','Language','')}{input('payment_url','Payment / order link','')}
+          <div style={{display:'flex',gap:8}}><button type="submit" disabled={saving} style={{padding:11,background:'#2563eb',color:'#fff',border:0,borderRadius:8}}>Save changes</button><button type="button" onClick={()=>setEditing(false)} style={{padding:11,background:'#334155',color:'#fff',border:0,borderRadius:8}}>Cancel</button></div>
+        </form>}</section>
+        <section style={panel}><h2>Subscription payment history</h2>{payments.length?payments.map((p,i)=><p key={p.checkout_id||i} style={{borderTop:'1px solid #334155',padding:'9px 0',fontSize:12}}>{String(p.skill||'Chatbot payment').replace('chatbot_','Chatbot ')} · KSh {Number(p.amount||0).toLocaleString()} · {p.status}</p>):<p style={muted}>No chatbot payments found.</p>}</section>
+      </>}
+    </div>
+  </main>
 }
