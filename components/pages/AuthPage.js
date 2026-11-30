@@ -59,7 +59,7 @@ export default function AuthPage({ mode = 'login' }) {
         setError('Registration is available only to people who are 18 or older. Do not confirm this if it is not true.')
         return
       }
-      const digits = phone.replace(/\\D/g, '').replace(/^0+/, '')
+      const digits = phone.replace(/\D/g, '').replace(/^0+/, '')
       if (digits.length < 6 || digits.length > 14) {
         setError('Enter a valid contact number for the selected country.')
         return
