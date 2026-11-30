@@ -6,9 +6,12 @@ export const metadata = {
   title: 'Digital Growth Studio',
   description: 'Build. Grow. Earn.',
   manifest: '/manifest.json',
-  themeColor: '#2563eb',
   appleWebApp: { capable: true, statusBarStyle: 'black-translucent', title: 'DGS' },
   icons: { icon: '/icon.svg', apple: '/icon.svg' },
+}
+
+export const viewport = {
+  themeColor: '#2563eb',
 }
 
 export default function RootLayout({ children }) {
