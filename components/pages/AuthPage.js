@@ -177,7 +177,7 @@ export default function AuthPage({ mode = 'login' }) {
             <div>
               <label style={labelStyle}>Email verification code</label>
               <input type="text" inputMode="numeric" autoComplete="one-time-code"
-                value={verificationCode} onChange={e => setVerificationCode(e.target.value.replace(/\\D/g, '').slice(0, 6))}
+                value={verificationCode} onChange={e => setVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                 placeholder="000000" required minLength={6} maxLength={6}
                 style={{ ...inputStyle, letterSpacing: 8, textAlign: 'center', fontSize: 20 }} />
             </div>
