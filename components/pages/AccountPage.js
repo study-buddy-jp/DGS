@@ -1,8 +1,29 @@
 'use client'
+import { useState } from 'react'
 import { useApp } from '../../lib/context'
+import { post } from '../../lib/api'
 
 export default function AccountPage() {
   const { user, logout, navigate } = useApp()
+  const [coinAmount, setCoinAmount] = useState(10)
+  const [coinPhone, setCoinPhone] = useState('')
+  const [coinBusy, setCoinBusy] = useState(false)
+  const [coinMessage, setCoinMessage] = useState('')
+
+  async function buyCoins(method) {
+    setCoinBusy(true); setCoinMessage('')
+    const payload = method === 'mpesa'
+      ? await post('/coins/buy', { coins: coinAmount, phone: coinPhone })
+      : await post('/coins/buy/card', { coins: coinAmount })
+    setCoinBusy(false)
+    if (payload.ok && method === 'card' && payload.url) {
+      window.location.assign(payload.url)
+    } else if (payload.ok && payload.checkout_id) {
+      setCoinMessage(`M-Pesa prompt sent. Approve the payment on ${coinPhone}; ${payload.coins_to_receive || coinAmount} coins will be credited after confirmation.`)
+    } else {
+      setCoinMessage(payload.error || 'Could not start this payment. Please try again.')
+    }
+  }
 
   if (!user) {
     return (
@@ -76,6 +97,21 @@ export default function AccountPage() {
             </div>
           ))}
         </div>
+      </div>
+
+      <div style={{ padding: '0 16px 12px' }}>
+        <section style={{ background: '#1e293b', border: '1px solid #334155', borderRadius: 14, padding: 16 }}>
+          <h2 style={{ color: '#f1f5f9', fontSize: 15, fontWeight: 800, margin: '0 0 6px' }}>Top up coins</h2>
+          <p style={{ color: '#94a3b8', fontSize: 12, margin: '0 0 12px' }}>1 coin = KES 5. Choose M-Pesa or card to add coins to your account.</p>
+          <label style={{ display: 'block', color: '#cbd5e1', fontSize: 12, marginBottom: 6 }}>Number of coins</label>
+          <input type="number" min="1" max="10000" value={coinAmount} onChange={e => setCoinAmount(Math.max(1, Math.min(10000, Number(e.target.value) || 1)))} style={{ width: '100%', boxSizing: 'border-box', background: '#0f172a', color: '#f1f5f9', border: '1px solid #334155', borderRadius: 9, padding: 11, marginBottom: 10 }} />
+          <input value={coinPhone} onChange={e => setCoinPhone(e.target.value)} placeholder="M-Pesa phone number" style={{ width: '100%', boxSizing: 'border-box', background: '#0f172a', color: '#f1f5f9', border: '1px solid #334155', borderRadius: 9, padding: 11, marginBottom: 10 }} />
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button disabled={coinBusy} onClick={() => buyCoins('mpesa')} style={{ flex: 1, background: '#15803d', color: '#fff', border: 0, borderRadius: 9, padding: 11, fontWeight: 800 }}>M-Pesa · KES {coinAmount * 5}</button>
+            <button disabled={coinBusy} onClick={() => buyCoins('card')} style={{ flex: 1, background: '#1d4ed8', color: '#fff', border: 0, borderRadius: 9, padding: 11, fontWeight: 800 }}>Visa / Card</button>
+          </div>
+          {coinMessage && <div role="status" style={{ color: '#bfdbfe', fontSize: 12, marginTop: 10 }}>{coinMessage}</div>}
+        </section>
       </div>
 
       {/* Menu items */}
