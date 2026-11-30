@@ -1,5 +1,6 @@
 'use client'
 import { useApp } from '../../lib/context'
+import { formatKes } from '../../lib/currency'
 
 const EARN_OPTIONS = [
   {
@@ -14,7 +15,7 @@ const EARN_OPTIONS = [
     icon: '💼',
     title: 'Freelance Tasks',
     desc: 'Post or bid on micro-tasks. Get hired for writing, design, data entry and more.',
-    highlight: 'Earn KES 200–10,000 per task',
+    highlight: `Earn ${formatKes(200)} – ${formatKes(10000)} per task`,
     page: 'tasks',
     cta: 'Browse Tasks',
   },
