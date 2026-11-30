@@ -123,7 +123,7 @@ export default function AuthPage({ mode = 'login' }) {
               <div>
                 <label style={labelStyle}>Full Name</label>
                 <input type="text" autoComplete="name" value={name}
-                  onChange={e => setName(e.target.value)} placeholder="Your full name"
+                  onChange={e => setName(e.target.value)}
                   required minLength={2} maxLength={60} style={inputStyle} />
               </div>
               <div>
@@ -137,7 +137,7 @@ export default function AuthPage({ mode = 'login' }) {
                     ))}
                   </select>
                   <input type="tel" autoComplete="tel-national" value={phone}
-                    onChange={e => setPhone(e.target.value)} placeholder="Your phone number"
+                    onChange={e => setPhone(e.target.value)}
                     required inputMode="tel" style={{ ...inputStyle, flex: 1, minWidth: 0 }} />
                 </div>
                 <p style={{ fontSize: 11, color: '#64748b', marginTop: 6 }}>
@@ -150,7 +150,7 @@ export default function AuthPage({ mode = 'login' }) {
           <div>
             <label style={labelStyle}>Email Address</label>
             <input type="email" autoComplete="email" value={email}
-              onChange={e => setEmail(e.target.value)} placeholder="you@example.com"
+              onChange={e => setEmail(e.target.value)}
               required style={inputStyle} />
           </div>
 
@@ -158,7 +158,6 @@ export default function AuthPage({ mode = 'login' }) {
             <div>
               <label style={labelStyle}>What is your main goal in joining?</label>
               <textarea value={goal} onChange={e => setGoal(e.target.value)}
-                placeholder="Tell us what you would like to learn or achieve"
                 required rows={3} style={{ ...inputStyle, resize: 'vertical' }} />
             </div>
           )}
@@ -166,8 +165,7 @@ export default function AuthPage({ mode = 'login' }) {
           <div>
             <label style={labelStyle}>Password</label>
             <input type="password" autoComplete={isLogin ? 'current-password' : 'new-password'}
-              value={password} onChange={e => setPassword(e.target.value)}
-              placeholder="At least 8 characters" required minLength={8}
+              value={password} onChange={e => setPassword(e.target.value)} required minLength={8}
               style={inputStyle} />
           </div>
 
@@ -176,8 +174,7 @@ export default function AuthPage({ mode = 'login' }) {
               <div>
                 <label style={labelStyle}>Repeat Password</label>
                 <input type="password" autoComplete="new-password"
-                  value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)}
-                  placeholder="Enter your password again" required minLength={8}
+                  value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} required minLength={8}
                   style={inputStyle} />
               </div>
 
