@@ -63,7 +63,9 @@ export default function App() {
       case 'earnings':    return <EarningsPage />
       case 'my_learning': return <MyLearningPage />
       case 'admin':      return <AdminPage />
-      case 'chatbot':   return <ChatbotPage />
+      case 'chatbot':   return <ChatbotPage mode="my-bots" />
+      case 'my_bots': return <ChatbotPage mode="my-bots" />
+      case 'chatbot_builder': return <ChatbotPage mode="builder" />
 
       // Still coming
       case 'community':
