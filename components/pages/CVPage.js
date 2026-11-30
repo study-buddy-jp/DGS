@@ -151,7 +151,7 @@ export default function CVPage() {
             <>
               <div style={{ background: '#1e3a8a22', border: '1px solid #2563eb55', borderRadius: 12, padding: '12px 14px', marginBottom: 20, display: 'flex', justifyContent: 'space-between' }}>
                 <span style={{ color: '#93c5fd', fontWeight: 600, fontSize: 14 }}>{pkg?.name}</span>
-                <span style={{ color: '#2563eb', fontWeight: 800 }}>{pkg?.price}</span>
+                <span style={{ color: '#2563eb', fontWeight: 800 }}>{pkg ? formatKes(pkg.price) : ''}</span>
               </div>
               {error && <div style={{ background: '#450a0a', color: '#fca5a5', borderRadius: 10, padding: '10px 14px', marginBottom: 14, fontSize: 13 }}>{error}</div>}
               <div style={{ marginBottom: 14 }}>
