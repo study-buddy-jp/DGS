@@ -12,12 +12,26 @@ const labelStyle = {
   fontSize: 12, fontWeight: 600, color: '#94a3b8',
   marginBottom: 6, display: 'block',
 }
+const countryCodes = [
+  ['Kenya', '+254'], ['Uganda', '+256'], ['Tanzania', '+255'], ['Rwanda', '+250'],
+  ['Ethiopia', '+251'], ['Nigeria', '+234'], ['Ghana', '+233'], ['South Africa', '+27'],
+  ['United States', '+1'], ['Canada', '+1'], ['United Kingdom', '+44'], ['Ireland', '+353'],
+  ['Australia', '+61'], ['New Zealand', '+64'], ['India', '+91'], ['Pakistan', '+92'],
+  ['Bangladesh', '+880'], ['United Arab Emirates', '+971'], ['Saudi Arabia', '+966'],
+  ['Qatar', '+974'], ['Germany', '+49'], ['France', '+33'], ['Italy', '+39'],
+  ['Spain', '+34'], ['Netherlands', '+31'], ['Belgium', '+32'], ['Sweden', '+46'],
+  ['Norway', '+47'], ['Denmark', '+45'], ['Switzerland', '+41'], ['Turkey', '+90'],
+  ['China', '+86'], ['Japan', '+81'], ['South Korea', '+82'], ['Singapore', '+65'],
+  ['Malaysia', '+60'], ['Indonesia', '+62'], ['Philippines', '+63'], ['Brazil', '+55'],
+  ['Mexico', '+52'], ['Egypt', '+20'], ['Other / international', '+'],
+]
 
 export default function AuthPage({ mode = 'login' }) {
   const { login: ctxLogin, navigate } = useApp()
   const [isLogin, setIsLogin] = useState(mode === 'login')
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
+  const [phoneCountryCode, setPhoneCountryCode] = useState('+254')
   const [goal, setGoal] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -31,6 +45,7 @@ export default function AuthPage({ mode = 'login' }) {
     e.preventDefault()
     setError('')
 
+    let internationalPhone = ''
     if (!isLogin) {
       if (password.length < 8) {
         setError('Your password must be at least 8 characters long.')
@@ -44,6 +59,14 @@ export default function AuthPage({ mode = 'login' }) {
         setError('Registration is available only to people who are 18 or older. Do not confirm this if it is not true.')
         return
       }
+      const digits = phone.replace(/\\D/g, '').replace(/^0+/, '')
+      if (digits.length < 6 || digits.length > 14) {
+        setError('Enter a valid contact number for the selected country.')
+        return
+      }
+      internationalPhone = phoneCountryCode === '+'
+        ? `+${digits}`
+        : `${phoneCountryCode}${digits}`
     }
 
     setLoading(true)
@@ -55,7 +78,7 @@ export default function AuthPage({ mode = 'login' }) {
             email: email.trim(),
             password,
             adult,
-            phone: phone.trim(),
+            phone: internationalPhone,
             goal: goal.trim(),
             alerts,
           })
@@ -116,10 +139,24 @@ export default function AuthPage({ mode = 'login' }) {
                   required minLength={2} maxLength={60} style={inputStyle} />
               </div>
               <div>
-                <label style={labelStyle}>M-Pesa Phone Number</label>
-                <input type="tel" autoComplete="tel" value={phone}
-                  onChange={e => setPhone(e.target.value)} placeholder="07XXXXXXXX or 2547XXXXXXXX"
-                  required style={inputStyle} />
+                <label style={labelStyle}>WhatsApp / Contact Phone Number</label>
+                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(132px, 0.9fr) minmax(0, 1.4fr)', gap: 8 }}>
+                  <select aria-label="Phone country code" value={phoneCountryCode}
+                    onChange={e => setPhoneCountryCode(e.target.value)}
+                    style={{ ...inputStyle, padding: '12px 8px' }}>
+                    {countryCodes.map(([country, code]) => (
+                      <option key={country} value={code} style={{ background: '#0f172a' }}>
+                        {country} ({code})
+                      </option>
+                    ))}
+                  </select>
+                  <input type="tel" inputMode="tel" autoComplete="tel-national" value={phone}
+                    onChange={e => setPhone(e.target.value)} placeholder="712 345 678"
+                    required style={inputStyle} />
+                </div>
+                <p style={{ color: '#64748b', fontSize: 11, margin: '6px 0 0' }}>
+                  Choose your country code. We’ll save your number in international format.
+                </p>
               </div>
             </>
           )}
