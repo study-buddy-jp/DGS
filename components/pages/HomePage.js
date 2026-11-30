@@ -1,157 +1,120 @@
 'use client'
 import { useApp } from '../../lib/context'
-import { formatKes } from '../../lib/currency'
 
-const FEATURES = [
-  { icon: '🎓', title: 'Learn Skills',      desc: 'Courses from zero to pro with certificates', page: 'learn'    },
-  { icon: '🛠️', title: 'AI Tools & Bots',  desc: 'Bots that solve real problems for your business', page: 'tools' },
-  { icon: '💼', title: 'Find Jobs',         desc: 'Remote & freelance jobs updated daily',      page: 'jobs'     },
-  { icon: '🛍️', title: 'Marketplace',      desc: 'Digital products, templates & tools',         page: 'store'   },
-  { icon: '💵', title: 'Earn Money',        desc: 'Promote products and get paid every Friday',  page: 'earn' },
-  { icon: '👥', title: 'Community',         desc: 'Connect with 1000+ earners and builders',     page: 'community'},
+const SHORTCUTS = [
+  { icon: '🎓', title: 'Learn skills', detail: 'Build practical skills', page: 'learn', tint: '#1d4ed8' },
+  { icon: '🤖', title: 'AI tools', detail: 'Build your business assistant', page: 'tools', tint: '#6d28d9' },
+  { icon: '💼', title: 'Find opportunities', detail: 'Explore jobs and work', page: 'jobs', tint: '#047857' },
+  { icon: '🛍️', title: 'Marketplace', detail: 'Explore digital products', page: 'store', tint: '#b45309' },
+  { icon: '📈', title: 'Grow & earn', detail: 'Discover ways to earn', page: 'earn', tint: '#0e7490' },
+  { icon: '👤', title: 'Your account', detail: 'Manage your DGS profile', page: 'account', tint: '#475569' },
 ]
 
-const STATS = [
-  { num: '1,000+', label: 'Learners' },
-  { num: '25+',    label: 'Skills'   },
-  { num: '500+',   label: 'Jobs'     },
-  { num: `${formatKes(1000000)}+`,label: 'Earned'  },
+const PILLARS = [
+  { number: '01', title: 'Learn', text: 'Build useful digital and professional skills.' },
+  { number: '02', title: 'Build', text: 'Use practical tools to create and grow.' },
+  { number: '03', title: 'Connect', text: 'Discover opportunities, products and people.' },
 ]
 
 export default function HomePage() {
   const { user, navigate } = useApp()
+  const firstName = (user?.name || user?.email || '').split(/[ @]/)[0]
 
   return (
-    <div style={{ minHeight: '100vh', background: '#0f172a', paddingBottom: 80 }}>
-
-      {/* Header */}
-      <div style={{
-        background: 'linear-gradient(135deg, #1e3a8a 0%, #2563eb 50%, #0f172a 100%)',
-        padding: '48px 20px 36px',
-        position: 'relative', overflow: 'hidden',
-      }}>
-        <div style={{
-          position: 'absolute', top: -60, right: -60,
-          width: 200, height: 200, borderRadius: '50%',
-          background: 'rgba(255,255,255,0.05)',
-        }} />
-        <div style={{ position: 'relative', zIndex: 1 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
-            <div style={{
-              width: 40, height: 40, borderRadius: 10,
-              background: '#2563eb', border: '2px solid rgba(255,255,255,0.3)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontSize: 20,
-            }}>⚡</div>
+    <main style={{ minHeight: '100vh', background: '#080f20', color: '#f8fafc', paddingBottom: 'calc(104px + env(safe-area-inset-bottom))' }}>
+      <div style={{ maxWidth: 1120, margin: '0 auto', padding: '20px 18px 0' }}>
+        <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 26 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
+            <div style={{ width: 42, height: 42, borderRadius: 14, display: 'grid', placeItems: 'center', background: 'linear-gradient(145deg,#2563eb,#4f46e5)', boxShadow: '0 8px 30px #2563eb55', fontSize: 22 }}>✦</div>
             <div>
-              <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.7)', fontWeight: 600 }}>DIGITAL GROWTH STUDIO</div>
-              <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)' }}>Build. Grow. Earn.</div>
+              <div style={{ fontSize: 15, fontWeight: 900, letterSpacing: 1.2 }}>DGS</div>
+              <div style={{ fontSize: 10, color: '#94a3b8', letterSpacing: 1.5 }}>DIGITAL GROWTH STUDIO</div>
             </div>
           </div>
+          <button onClick={() => navigate(user ? 'account' : 'login')} style={{ border: '1px solid #293957', background: '#111c31', color: '#e2e8f0', padding: '10px 14px', borderRadius: 12, fontSize: 12, fontWeight: 750, cursor: 'pointer' }}>
+            {user ? 'My account' : 'Sign in'}
+          </button>
+        </header>
 
-          <h1 style={{ fontSize: 28, fontWeight: 900, color: '#fff', lineHeight: 1.2, marginBottom: 10 }}>
-            {user ? `Welcome back, ${(user.name || user.email || '').split(' ')[0]} 👋` : 'Your Digital Career Starts Here'}
-          </h1>
-          <p style={{ color: 'rgba(255,255,255,0.75)', fontSize: 14, lineHeight: 1.6, marginBottom: 24 }}>
-            Learn in-demand skills, use AI tools, find remote jobs and earn money — all in one place.
-          </p>
-
-          {!user && (
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-              <button
-                onClick={() => navigate('signup')}
-                style={{
-                  background: '#fff', color: '#1e3a8a', fontWeight: 800,
-                  padding: '12px 24px', borderRadius: 12, border: 'none',
-                  cursor: 'pointer', fontSize: 14,
-                }}
-              >
-                Get Started Free →
+        <section style={{ position: 'relative', overflow: 'hidden', borderRadius: 28, padding: 'clamp(26px,5vw,54px)', background: 'radial-gradient(circle at 88% 12%,#1d4ed866,transparent 34%), linear-gradient(125deg,#142747 0%,#101b32 58%,#111827 100%)', border: '1px solid #263b5d', boxShadow: '0 24px 70px #02061766' }}>
+          <div style={{ position: 'absolute', width: 240, height: 240, borderRadius: '50%', border: '1px solid #60a5fa22', right: -80, bottom: -130, boxShadow: '0 0 0 28px #60a5fa08,0 0 0 58px #60a5fa06' }} />
+          <div style={{ position: 'relative', maxWidth: 690 }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: '#bfdbfe', fontSize: 11, fontWeight: 800, letterSpacing: 1.5, textTransform: 'uppercase', background: '#2563eb22', border: '1px solid #3b82f655', padding: '8px 11px', borderRadius: 99, marginBottom: 20 }}>
+              <span style={{ width: 7, height: 7, borderRadius: 9, background: '#60a5fa' }} /> Your all-in-one growth platform
+            </div>
+            <h1 style={{ fontSize: 'clamp(34px,6vw,60px)', lineHeight: 1.04, letterSpacing: -2.2, fontWeight: 900, margin: '0 0 18px' }}>
+              {user ? <>Welcome back,<br /><span style={{ color: '#93c5fd' }}>{firstName}.</span></> : <>Build your future.<br /><span style={{ color: '#93c5fd' }}>Grow without limits.</span></>}
+            </h1>
+            <p style={{ maxWidth: 590, color: '#c0cde0', fontSize: 15, lineHeight: 1.75, margin: '0 0 26px' }}>
+              Learn valuable skills, build with AI, discover work and explore digital products — all from one connected platform.
+            </p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 11 }}>
+              <button onClick={() => navigate(user ? 'tools' : 'signup')} style={{ background: 'linear-gradient(135deg,#3b82f6,#2563eb)', color: '#fff', border: 0, borderRadius: 13, padding: '14px 19px', fontWeight: 850, fontSize: 13, cursor: 'pointer', boxShadow: '0 9px 26px #2563eb55' }}>
+                {user ? 'Explore DGS tools' : 'Get started'} <span aria-hidden>→</span>
               </button>
-              <button
-                onClick={() => navigate('login')}
-                style={{
-                  background: 'rgba(255,255,255,0.15)', color: '#fff',
-                  fontWeight: 700, padding: '12px 24px', borderRadius: 12,
-                  border: '1px solid rgba(255,255,255,0.3)',
-                  cursor: 'pointer', fontSize: 14, backdropFilter: 'blur(8px)',
-                }}
-              >
-                Sign In
+              <button onClick={() => navigate('learn')} style={{ background: '#ffffff0d', color: '#e2e8f0', border: '1px solid #64748b66', borderRadius: 13, padding: '14px 19px', fontWeight: 750, fontSize: 13, cursor: 'pointer' }}>
+                Explore learning
               </button>
             </div>
-          )}
-        </div>
-      </div>
-
-      {/* Stats */}
-      <div style={{ padding: '0 16px', marginTop: -20 }}>
-        <div style={{
-          background: '#1e293b', borderRadius: 16, padding: '16px 8px',
-          display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)',
-          border: '1px solid #334155',
-        }}>
-          {STATS.map(s => (
-            <div key={s.label} style={{ textAlign: 'center', padding: '4px 0' }}>
-              <div style={{ fontSize: 16, fontWeight: 900, color: '#2563eb' }}>{s.num}</div>
-              <div style={{ fontSize: 10, color: '#64748b', fontWeight: 600, marginTop: 2 }}>{s.label}</div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Features grid */}
-      <div style={{ padding: '24px 16px 0' }}>
-        <h2 style={{ fontSize: 18, fontWeight: 800, color: '#f1f5f9', marginBottom: 14 }}>
-          Everything you need 🚀
-        </h2>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-          {FEATURES.map(f => (
-            <button
-              key={f.page}
-              onClick={() => navigate(f.page)}
-              style={{
-                background: '#1e293b', border: '1px solid #334155',
-                borderRadius: 16, padding: '16px 14px', cursor: 'pointer',
-                textAlign: 'left', transition: 'all 0.15s',
-              }}
-              onMouseEnter={e => e.currentTarget.style.borderColor = '#2563eb'}
-              onMouseLeave={e => e.currentTarget.style.borderColor = '#334155'}
-            >
-              <div style={{ fontSize: 24, marginBottom: 8 }}>{f.icon}</div>
-              <div style={{ fontSize: 13, fontWeight: 800, color: '#f1f5f9', marginBottom: 4 }}>{f.title}</div>
-              <div style={{ fontSize: 11, color: '#64748b', lineHeight: 1.4 }}>{f.desc}</div>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* CTA banner */}
-      {!user && (
-        <div style={{ padding: '24px 16px 0' }}>
-          <div style={{
-            background: 'linear-gradient(135deg, #1e3a8a, #2563eb)',
-            borderRadius: 20, padding: '24px 20px',
-          }}>
-            <div style={{ fontSize: 20, fontWeight: 900, color: '#fff', marginBottom: 6 }}>
-              Join 1,000+ digital earners
-            </div>
-            <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.8)', marginBottom: 18 }}>
-              Free account. Start learning and earning today.
-            </div>
-            <button
-              onClick={() => navigate('signup')}
-              style={{
-                background: '#fff', color: '#1e3a8a', fontWeight: 800,
-                padding: '12px 28px', borderRadius: 12, border: 'none',
-                cursor: 'pointer', fontSize: 14, width: '100%',
-              }}
-            >
-              Create Free Account →
-            </button>
           </div>
-        </div>
-      )}
-    </div>
+        </section>
+
+        <section style={{ marginTop: 34 }}>
+          <div style={{ display: 'flex', alignItems: 'end', justifyContent: 'space-between', gap: 12, marginBottom: 15 }}>
+            <div>
+              <div style={{ color: '#60a5fa', fontSize: 10, letterSpacing: 1.8, fontWeight: 850, textTransform: 'uppercase', marginBottom: 7 }}>Your workspace</div>
+              <h2 style={{ fontSize: 21, letterSpacing: -.5, fontWeight: 850 }}>Jump right in</h2>
+            </div>
+            <span style={{ color: '#64748b', fontSize: 11 }}>Explore DGS</span>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,245px),1fr))', gap: 12 }}>
+            {SHORTCUTS.map(item => (
+              <button key={item.page} onClick={() => navigate(item.page)} style={{ minWidth: 0, display: 'flex', alignItems: 'center', gap: 14, textAlign: 'left', padding: 16, borderRadius: 18, border: '1px solid #24334c', background: 'linear-gradient(145deg,#121e33,#0e192b)', cursor: 'pointer', color: 'inherit' }}>
+                <span style={{ flex: '0 0 46px', width: 46, height: 46, display: 'grid', placeItems: 'center', borderRadius: 14, background: item.tint + '25', border: '1px solid ' + item.tint + '66', fontSize: 22 }}>{item.icon}</span>
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <span style={{ display: 'block', fontSize: 14, fontWeight: 800, marginBottom: 4 }}>{item.title}</span>
+                  <span style={{ display: 'block', fontSize: 11, color: '#94a3b8', lineHeight: 1.45 }}>{item.detail}</span>
+                </span>
+                <span style={{ color: '#64748b', fontSize: 20 }}>›</span>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section style={{ marginTop: 38, display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,300px),1fr))', gap: 14 }}>
+          <div style={{ borderRadius: 22, padding: 22, border: '1px solid #334155', background: 'linear-gradient(135deg,#17243b,#111b2e)' }}>
+            <div style={{ color: '#a5b4fc', fontSize: 10, fontWeight: 850, letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: 12 }}>AI-powered business tools</div>
+            <div style={{ fontSize: 23, fontWeight: 900, letterSpacing: -.7, lineHeight: 1.2, marginBottom: 10 }}>Turn ideas into useful tools.</div>
+            <p style={{ color: '#a9b8ce', fontSize: 12, lineHeight: 1.65, marginBottom: 18 }}>Create a business chatbot and explore services designed to help you work smarter.</p>
+            <button onClick={() => navigate('tools')} style={{ background: '#263d66', border: '1px solid #45689f', color: '#dbeafe', borderRadius: 11, padding: '10px 13px', fontSize: 12, fontWeight: 800, cursor: 'pointer' }}>Explore AI tools →</button>
+          </div>
+          <div style={{ borderRadius: 22, padding: 22, border: '1px solid #334155', background: 'linear-gradient(135deg,#102d32,#111b2e)' }}>
+            <div style={{ color: '#6ee7b7', fontSize: 10, fontWeight: 850, letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: 12 }}>Marketplace & opportunities</div>
+            <div style={{ fontSize: 23, fontWeight: 900, letterSpacing: -.7, lineHeight: 1.2, marginBottom: 10 }}>Find your next opportunity.</div>
+            <p style={{ color: '#a9b8ce', fontSize: 12, lineHeight: 1.65, marginBottom: 18 }}>Browse available digital products and discover work opportunities through DGS.</p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 9 }}>
+              <button onClick={() => navigate('store')} style={{ background: '#145344', border: '1px solid #287a61', color: '#d1fae5', borderRadius: 11, padding: '10px 13px', fontSize: 12, fontWeight: 800, cursor: 'pointer' }}>Marketplace →</button>
+              <button onClick={() => navigate('jobs')} style={{ background: '#ffffff0b', border: '1px solid #ffffff25', color: '#e2e8f0', borderRadius: 11, padding: '10px 13px', fontSize: 12, fontWeight: 800, cursor: 'pointer' }}>Find work →</button>
+            </div>
+          </div>
+        </section>
+
+        <section style={{ marginTop: 38, paddingBottom: 18 }}>
+          <div style={{ color: '#60a5fa', fontSize: 10, letterSpacing: 1.8, fontWeight: 850, textTransform: 'uppercase', marginBottom: 7 }}>How DGS works</div>
+          <h2 style={{ fontSize: 21, fontWeight: 850, marginBottom: 17 }}>One platform. Three ways forward.</h2>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,190px),1fr))', gap: 11 }}>
+            {PILLARS.map(item => <div key={item.number} style={{ borderTop: '1px solid #334155', padding: '16px 4px 8px' }}>
+              <div style={{ color: '#60a5fa', fontSize: 11, fontWeight: 900, marginBottom: 10 }}>{item.number}</div>
+              <div style={{ fontSize: 16, fontWeight: 850, marginBottom: 6 }}>{item.title}</div>
+              <p style={{ color: '#94a3b8', fontSize: 12, lineHeight: 1.6 }}>{item.text}</p>
+            </div>)}
+          </div>
+        </section>
+
+        <footer style={{ borderTop: '1px solid #1e2b40', padding: '20px 0 6px', color: '#64748b', fontSize: 11, display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+          <span>Digital Growth Studio</span><span>Build. Grow. Earn.</span>
+        </footer>
+      </div>
+    </main>
   )
 }
