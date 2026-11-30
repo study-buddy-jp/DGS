@@ -116,7 +116,7 @@ export default function CoachingPage() {
                       <div style={{ fontSize: 15, fontWeight: 700, color: '#f1f5f9' }}>{s.name}</div>
                       <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 2 }}>{s.desc}</div>
                     </div>
-                    <div style={{ fontSize: 18, fontWeight: 800, color: '#2563eb', flexShrink: 0, marginLeft: 12 }}>{'</div>
+                    <div style={{ fontSize: 18, fontWeight: 800, color: '#2563eb', flexShrink: 0, marginLeft: 12 }}>{'$' + s.priceUsd.toFixed(2)}</div>
                   </div>
                 </div>
               ))}
