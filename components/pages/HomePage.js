@@ -1,5 +1,6 @@
 'use client'
 import { useApp } from '../../lib/context'
+import { formatKes } from '../../lib/currency'
 
 const FEATURES = [
   { icon: '🎓', title: 'Learn Skills',      desc: 'Courses from zero to pro with certificates', page: 'learn'    },
@@ -14,7 +15,7 @@ const STATS = [
   { num: '1,000+', label: 'Learners' },
   { num: '25+',    label: 'Skills'   },
   { num: '500+',   label: 'Jobs'     },
-  { num: 'KES 1M+',label: 'Earned'  },
+  { num: `${formatKes(1000000)}+`,label: 'Earned'  },
 ]
 
 export default function HomePage() {
