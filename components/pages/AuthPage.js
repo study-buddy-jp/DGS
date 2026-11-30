@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { useApp } from '../../lib/context'
 import { login, signup } from '../../lib/auth'
+import { AsYouType, parsePhoneNumberFromString } from 'libphonenumber-js'
 
 const inputStyle = {
   width: '100%', boxSizing: 'border-box', background: '#0f172a',
@@ -21,7 +22,9 @@ export default function AuthPage({ mode = 'login' }) {
   const [isLogin, setIsLogin] = useState(mode === 'login')
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
-  const [countryCode, setCountryCode] = useState('+254')
+  const [countryIso, setCountryIso] = useState('KE')
+  const selectedCountry = countryCodes.find(([iso]) => iso === countryIso) || countryCodes[0]
+  const countryCode = selectedCountry[2]
   const [goal, setGoal] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -44,11 +47,9 @@ export default function AuthPage({ mode = 'login' }) {
         setError('The passwords do not match.')
         return
       }
-      const enteredDigits = phone.replace(/\D/g, '')
-      // Italy retains the leading zero in international numbers; most other selected countries use it only as a local trunk prefix.
-      const localPhone = countryCode === '+39' ? enteredDigits : enteredDigits.replace(/^0+/, '')
-      if (localPhone.length < 4 || localPhone.length > 14 || countryCode.replace(/\D/g, '').length + localPhone.length > 15) {
-        setError('Enter a valid phone number for the selected country.')
+      const parsedPhone = parsePhoneNumberFromString(phone, countryIso)
+      if (!parsedPhone || !parsedPhone.isValid() || parsedPhone.country !== countryIso) {
+        setError('Enter a valid phone number for the selected country, including its correct local number format.')
         return
       }
       if (!adult) {
@@ -66,7 +67,7 @@ export default function AuthPage({ mode = 'login' }) {
             email: email.trim(),
             password,
             adult,
-            phone: countryCode + (countryCode === '+39' ? phone.replace(/\D/g, '') : phone.replace(/\D/g, '').replace(/^0+/, '')),
+            phone: parsePhoneNumberFromString(phone, countryIso).number,
             goal: goal.trim(),
             alerts,
           })
@@ -129,19 +130,23 @@ export default function AuthPage({ mode = 'login' }) {
               <div>
                 <label style={labelStyle}>WhatsApp / Contact Phone Number</label>
                 <div style={{ display: 'flex', gap: 8 }}>
-                  <select aria-label="Country calling code" value={countryCode}
-                    onChange={e => setCountryCode(e.target.value)}
+                  <select aria-label="Country" value={countryIso}
+                    onChange={e => {
+                      const nextCountry = e.target.value
+                      setCountryIso(nextCountry)
+                      setPhone(current => new AsYouType(nextCountry).input(current.replace(/\D/g, '')))
+                    }}
                     style={{ ...inputStyle, width: '43%', minWidth: 132, padding: '12px 8px' }}>
-                    {countryCodes.map(([iso, country, dial], index) => (
-                      <option key={iso + index} value={dial}>{country} ({dial})</option>
+                    {countryCodes.map(([iso, country, dial]) => (
+                      <option key={iso} value={iso}>{country} ({dial})</option>
                     ))}
                   </select>
                   <input type="tel" autoComplete="tel-national" value={phone}
-                    onChange={e => setPhone(e.target.value)}
+                    onChange={e => setPhone(new AsYouType(countryIso).input(e.target.value))}
                     required inputMode="tel" style={{ ...inputStyle, flex: 1, minWidth: 0 }} />
                 </div>
                 <p style={{ fontSize: 11, color: '#64748b', marginTop: 6 }}>
-                  Select your country. Your number will be saved with its international calling code.
+                  Select your country. The number is formatted as you type and saved with the selected international calling code.
                 </p>
               </div>
             </>
