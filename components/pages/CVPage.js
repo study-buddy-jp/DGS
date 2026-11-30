@@ -24,6 +24,7 @@ export default function CVPage() {
   const [invoicePhones, setInvoicePhones] = useState({})
   const [invoiceBusy, setInvoiceBusy] = useState('')
   const [invoiceError, setInvoiceError] = useState('')
+  const [invoiceNotice, setInvoiceNotice] = useState({})
 
   useEffect(() => {
     if (tab === 'orders') {
@@ -37,24 +38,34 @@ export default function CVPage() {
   async function payInvoiceMpesa(order) {
     const invoicePhone = (invoicePhones[order.id] || '').trim()
     if (!invoicePhone) { setInvoiceError('Enter the M-Pesa number for this invoice.'); return }
-    setInvoiceBusy(order.id); setInvoiceError('')
+    setInvoiceBusy(order.id); setInvoiceError(''); setInvoiceNotice(current => ({ ...current, [order.id]: '' }))
     try {
       const r = await post('/cv/orders/pay', { order_id: order.id, phone: invoicePhone })
       if (!r.ok || !r.checkout_id) { setInvoiceError(r.error || 'Could not start M-Pesa payment.'); return }
       setInvoicePhones(current => ({ ...current, [order.id]: '' }))
       setOrders(current => current.map(item => item.id === order.id ? { ...item, status: 'pending_payment', checkout_id: r.checkout_id } : item))
-      setInvoiceError('M-Pesa prompt sent. Check your phone and approve the payment.')
+      setInvoiceNotice(current => ({ ...current, [order.id]: 'M-Pesa prompt sent. Check your phone, enter your M-Pesa PIN, and wait while we confirm the payment. Do not start another payment while this one is processing.' }))
     } catch { setInvoiceError('Payment request failed. Please try again.') }
     finally { setInvoiceBusy('') }
   }
 
   async function payInvoiceCard(order) {
-    setInvoiceBusy(order.id); setInvoiceError('')
+    setInvoiceBusy(order.id); setInvoiceError(''); setInvoiceNotice(current => ({ ...current, [order.id]: '' }))
+    const paymentWindow = window.open('about:blank', '_blank')
     try {
       const r = await post('/cv/orders/pay/card', { order_id: order.id })
-      if (r.ok && r.url) window.open(r.url, '_blank', 'noopener,noreferrer')
-      else setInvoiceError(r.error || 'Could not open card payment.')
-    } catch { setInvoiceError('Card payment request failed. Please try again.') }
+      if (r.ok && r.url) {
+        if (paymentWindow) paymentWindow.location.href = r.url
+        else setInvoiceError('Allow pop-ups for DGS, then press Pay with Visa / Card again.')
+        setInvoiceNotice(current => ({ ...current, [order.id]: 'Your secure card checkout is opening in a new tab. Complete the payment there and return here afterwards.' }))
+      } else {
+        if (paymentWindow) paymentWindow.close()
+        setInvoiceError(r.error || 'Could not open card payment.')
+      }
+    } catch {
+      if (paymentWindow) paymentWindow.close()
+      setInvoiceError('Card payment request failed. Please try again.')
+    }
     finally { setInvoiceBusy('') }
   }
 
@@ -134,7 +145,8 @@ export default function CVPage() {
                     <button disabled={!!invoiceBusy} onClick={() => payInvoiceCard(o)} style={{ flex: 1, background: '#1d4ed8', color: '#fff', border: 0, borderRadius: 8, padding: 10, fontWeight: 700, cursor: 'pointer' }}>Pay with Visa / Card</button>
                   </div>
                 </div>}
-                {invoiceError && <div role="status" style={{ color: '#bfdbfe', fontSize: 12, marginTop: 8 }}>{invoiceError}</div>}
+                {invoiceError && <div role="alert" style={{ color: '#fca5a5', fontSize: 12, marginTop: 8 }}>{invoiceError}</div>}
+                {invoiceNotice[o.id] && <div role="status" style={{ background: '#052e16', border: '1px solid #166534', color: '#bbf7d0', borderRadius: 8, padding: '10px 12px', fontSize: 12, lineHeight: 1.5, marginTop: 8 }}>{invoiceNotice[o.id]}</div>}
                 {o.download_url && (
                   <a href={o.download_url} target="_blank" rel="noreferrer" style={{ display: 'inline-block', marginTop: 10, background: '#2563eb', color: '#fff', padding: '8px 16px', borderRadius: 8, fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>⬇ Download CV</a>
                 )}
@@ -214,7 +226,7 @@ export default function CVPage() {
             <div style={{ textAlign: 'center', padding: '48px 0' }}>
               <div style={{ fontSize: 56, marginBottom: 16 }}>📱</div>
               <h2 style={{ fontSize: 20, fontWeight: 800, color: '#f1f5f9', marginBottom: 8 }}>Check your phone</h2>
-              <p style={{ fontSize: 13, color: '#64748b', marginBottom: 24 }}>Enter your M-Pesa PIN. Your CV will be ready within 48 hours and sent to {form.email}.</p>
+              <p style={{ fontSize: 13, color: '#64748b', marginBottom: 24 }}>Enter your M-Pesa PIN on your phone, then wait while we confirm the payment. Please do not start another payment. Your CV will be ready within 48 hours and sent to your email.</p>
               <button onClick={() => { setStep('pick'); setTab('orders') }} style={{ background: '#2563eb', color: '#fff', fontWeight: 700, padding: '14px 28px', borderRadius: 14, border: 'none', cursor: 'pointer', fontSize: 14 }}>View My Orders →</button>
             </div>
           )}
