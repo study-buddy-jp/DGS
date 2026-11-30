@@ -2,7 +2,6 @@
 import { useState, useEffect } from 'react'
 import { useApp } from '../../lib/context'
 import { post } from '../../lib/api'
-import { formatKes } from '../../lib/currency'
 
 const SLOTS = [
   { id: '30min', name: '30-min Strategy Call', price: 650, priceUsd: 5,  emoji: '⚡', desc: 'Quick focused session — clarity on one specific goal' },
@@ -117,7 +116,7 @@ export default function CoachingPage() {
                       <div style={{ fontSize: 15, fontWeight: 700, color: '#f1f5f9' }}>{s.name}</div>
                       <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 2 }}>{s.desc}</div>
                     </div>
-                    <div style={{ fontSize: 18, fontWeight: 800, color: '#2563eb', flexShrink: 0, marginLeft: 12 }}>$s.priceUsd.toFixed(2)</div>
+                    <div style={{ fontSize: 18, fontWeight: 800, color: '#2563eb', flexShrink: 0, marginLeft: 12 }}>{`${s.priceUsd.toFixed(2)}`}</div>
                   </div>
                 </div>
               ))}
