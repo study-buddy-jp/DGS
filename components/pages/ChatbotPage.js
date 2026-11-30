@@ -23,7 +23,7 @@ function rowsFromProducts(raw) {
 export default function ChatbotPage() {
   const { user, navigate } = useApp()
   const [form,setForm] = useState(EMPTY), [bot,setBot] = useState(null), [url,setUrl] = useState('')
-  const [stats,setStats] = useState({total:0,today:0}), [conversations,setConversations] = useState([]), [payments,setPayments] = useState([])
+  const [stats,setStats] = useState({total:0,today:0}), [analytics,setAnalytics] = useState({popular_products:[],top_enquiries:[],messages_analyzed:0}), [conversations,setConversations] = useState([]), [payments,setPayments] = useState([])
   const [loading,setLoading] = useState(true), [saving,setSaving] = useState(false), [editing,setEditing] = useState(false)
   const [error,setError] = useState(''), [notice,setNotice] = useState(''), [copied,setCopied] = useState(false)
   const [plan,setPlan] = useState('starter'), [phone,setPhone] = useState(''), [paying,setPaying] = useState(false), [paymentMessage,setPaymentMessage] = useState('')
@@ -39,9 +39,10 @@ export default function ChatbotPage() {
         setBot(saved); setUrl(saved.chat_url || '')
         setForm({ business_name:saved.business_name||'', description:saved.description||'', products:saved.products||'', hours:saved.hours||'', contact:saved.contact||'', language:saved.language||'English', payment_url:saved.payment_url||'', plan:saved.plan||'starter' })
         setPlan(saved.plan || 'starter')
-        const [messages,history] = await Promise.all([post('/chatbot/conversations',{}),post('/chatbot/payments',{})])
+        const [messages,history,insights] = await Promise.all([post('/chatbot/conversations',{}),post('/chatbot/payments',{}),post('/chatbot/analytics',{})])
         if (messages.ok) setConversations(messages.conversations || [])
         if (history.ok) setPayments(history.payments || [])
+        if (insights.ok) setAnalytics({popular_products:insights.popular_products||[],top_enquiries:insights.top_enquiries||[],messages_analyzed:insights.messages_analyzed||0})
       } else { setBot(null); setUrl('') }
       if (count.ok) setStats({total:count.total||0,today:count.today||0})
     } catch (e) { setError(e.message || 'Unable to load chatbot dashboard.') }
@@ -126,6 +127,12 @@ export default function ChatbotPage() {
           <a href={'https://wa.me/?text='+encodeURIComponent('Chat with '+form.business_name+': '+url)} target="_blank" rel="noreferrer" style={{flex:1,textAlign:'center',padding:11,borderRadius:9,background:'#166534',color:'#fff',textDecoration:'none'}}>Share on WhatsApp</a>
         </div></section>
         <section style={panel}><h2>Activity statistics</h2><div style={{display:'flex',gap:10,marginTop:10}}><div style={{flex:1,background:'#0f172a',padding:12,borderRadius:9}}>Total messages<br/><strong style={{fontSize:24}}>{stats.total}</strong></div><div style={{flex:1,background:'#0f172a',padding:12,borderRadius:9}}>Today<br/><strong style={{fontSize:24}}>{stats.today}</strong></div></div></section>
+        <section style={panel}><h2>Business insights</h2><p style={muted}>Based on the messages received by this chatbot only ({analytics.messages_analyzed} messages analysed).</p>
+          <h3 style={{fontSize:14,marginTop:14}}>Most enquired-about products</h3>
+          {analytics.popular_products.length ? analytics.popular_products.map((item,i)=><div key={item.product} style={{display:'flex',justifyContent:'space-between',gap:10,borderTop:'1px solid #334155',padding:'9px 0',fontSize:13}}><span>{item.product}</span><strong>{item.enquiries} enquiries</strong></div>) : <p style={muted}>Product interest will appear as customers ask about your products.</p>}
+          <h3 style={{fontSize:14,marginTop:14}}>Common enquiry topics</h3>
+          {analytics.top_enquiries.length ? analytics.top_enquiries.slice(0,8).map((item,i)=><div key={item.topic} style={{display:'flex',justifyContent:'space-between',gap:10,borderTop:'1px solid #334155',padding:'8px 0',fontSize:13}}><span>{item.topic}</span><strong>{item.mentions}</strong></div>) : <p style={muted}>More customer messages are needed to identify common topics.</p>}
+        </section>
         <section style={panel}><h2>Products and services</h2><table style={{width:'100%',marginTop:9,borderCollapse:'collapse',fontSize:13}}><thead><tr><th style={{textAlign:'left',padding:8}}>Product / service</th><th style={{textAlign:'left',padding:8}}>Price</th></tr></thead><tbody>{products.map((r,i)=><tr key={i}><td style={{padding:8,borderTop:'1px solid #334155'}}>{r[0]}</td><td style={{padding:8,borderTop:'1px solid #334155'}}>{r[1]}</td></tr>)}</tbody></table></section>
         <section style={panel}><h2>Recent customer enquiries</h2><button onClick={refresh} style={{marginTop:8,padding:8,background:'#334155',color:'#fff',border:0,borderRadius:8}}>Refresh</button>
           {conversations.length ? conversations.map((c,i)=><div key={c.id||i} style={{borderTop:'1px solid #334155',padding:'10px 0',fontSize:13}}><small style={muted}>{c.ts?new Date(c.ts*1000).toLocaleString():''}</small><p><b>Customer:</b> {c.message}</p><p style={{color:'#cbd5e1'}}><b>Assistant:</b> {c.reply}</p></div>) : <p style={muted}>No enquiries yet. Test your chat using the link above.</p>}
