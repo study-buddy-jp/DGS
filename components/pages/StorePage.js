@@ -64,12 +64,22 @@ export default function StorePage() {
   async function promoteProduct(product) {
     if (!user) { navigate('login'); return }
     setPromoting(product.id); setMessage('')
-    const applied = await post('/affiliate/apply', { product_id: product.id })
-    if (!applied.ok && !applied.already) { setPromoting(''); setMessage(applied.error || 'Could not register you as a promoter.'); return }
-    const registered = await post('/affiliate/ref/register', { product_id: product.id })
-    setPromoting('')
-    if (registered.ok && registered.ref_username) {
-      const link = `https://dgs1.vercel.app/?ref=${encodeURIComponent(registered.ref_username)}&pid=${encodeURIComponent(product.id)}`
+    try {
+      const applied = await post('/affiliate/apply', { product_id: product.id })
+      if (!applied.ok && !applied.already) {
+        setMessage(applied.error || 'Could not register you as a promoter.')
+        return
+      }
+      const response = await post('/affiliate/ref/register', { product_id: product.id })
+      const registered = response.data && typeof response.data === 'object'
+        ? { ...response.data, ...response }
+        : response
+      const refUsername = registered.ref_username || registered.ref || registered.username
+      if (!registered.ok || !refUsername) {
+        setMessage(registered.error || 'The referral service did not return a promotion code. Please try again.')
+        return
+      }
+      const link = `https://dgs1.vercel.app/?ref=${encodeURIComponent(refUsername)}&pid=${encodeURIComponent(product.id)}`
       setShareLinks(current => ({ ...current, [product.id]: link }))
       setShareStats(current => ({ ...current, [product.id]: {
         clicks: Number(registered.clicks || 0),
@@ -78,7 +88,11 @@ export default function StorePage() {
         pending: Number(registered.pending_payout || 0),
       } }))
       setMessage(`Your promotion link for ${product.title} is ready. Copy and share it.`)
-    } else setMessage(registered.error || 'You are registered, but the promotion link could not be generated.')
+    } catch {
+      setMessage('Could not contact the referral service. Please try again.')
+    } finally {
+      setPromoting('')
+    }
   }
 
   async function buyCard(product) {
