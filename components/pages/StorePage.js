@@ -7,6 +7,9 @@ import { formatKes } from '../../lib/currency'
 export default function StorePage() {
   const { user, navigate } = useApp()
   const [products, setProducts] = useState([])
+  const [affiliateProducts, setAffiliateProducts] = useState([])
+  const [promoting, setPromoting] = useState('')
+  const [shareLinks, setShareLinks] = useState({})
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [kind, setKind] = useState('All')
@@ -17,9 +20,10 @@ export default function StorePage() {
   const [message, setMessage] = useState('')
 
   useEffect(() => {
-    post('/store/list', {}).then(r => {
-      if (r.ok) setProducts(r.products || [])
-      else setError(r.error || 'Could not load the store.')
+    Promise.all([post('/store/list', {}), post('/affiliate/list', { status: 'active' })]).then(([store, affiliate]) => {
+      if (store.ok) setProducts(store.products || [])
+      else setError(store.error || 'Could not load the store.')
+      if (affiliate.ok) setAffiliateProducts(affiliate.products || [])
     }).finally(() => setLoading(false))
   }, [user])
 
@@ -43,9 +47,23 @@ export default function StorePage() {
     setBusy(true); setMessage('')
     const r = await post('/pay', { skill: `PROD:${product.id}`, phone })
     setBusy(false)
-    if (r.ok && r.checkout_id) setMessage('Payment request sent to your phone. Complete it there, then refresh the store after payment is confirmed.')
+    if (r.ok && r.checkout_id) setMessage(`M-Pesa prompt sent to ${phone}. Check that phone and enter your M-Pesa PIN to approve the payment. Your purchase will unlock after confirmation.`)
     else if (r.ok && r.already_paid) setMessage('This product is already in your purchases. Refresh the store.')
     else setMessage(r.error || 'Could not start the M-Pesa payment.')
+  }
+
+  async function promoteProduct(product) {
+    if (!user) { navigate('login'); return }
+    setPromoting(product.id); setMessage('')
+    const applied = await post('/affiliate/apply', { product_id: product.id })
+    if (!applied.ok && !applied.already) { setPromoting(''); setMessage(applied.error || 'Could not register you as a promoter.'); return }
+    const registered = await post('/affiliate/ref/register', { product_id: product.id })
+    setPromoting('')
+    if (registered.ok && registered.ref_username) {
+      const link = `https://skillsacademy.onrender.com/?page=affiliate&ref=${encodeURIComponent(registered.ref_username)}&pid=${encodeURIComponent(product.id)}`
+      setShareLinks(current => ({ ...current, [product.id]: link }))
+      setMessage(`Your promotion link for ${product.title} is ready. Copy and share it.`)
+    } else setMessage(registered.error || 'You are registered, but the promotion link could not be generated.')
   }
 
   async function buyCard(product) {
@@ -72,6 +90,18 @@ export default function StorePage() {
       </div>
 
       <div style={{ padding: '0 16px' }}>
+        {affiliateProducts.length > 0 && <section style={{ marginBottom: 22 }}>
+          <h2 style={{ color: '#f1f5f9', fontSize: 17, fontWeight: 900, margin: '8px 0 6px' }}>📣 Promote & Earn</h2>
+          <p style={{ color: '#94a3b8', fontSize: 12, margin: '0 0 12px' }}>Choose a community product, press Promote, and get your own referral link to share.</p>
+          {affiliateProducts.map(product => <div key={product.id} style={{ background: '#102d27', border: '1px solid #166534', borderRadius: 12, padding: 14, marginBottom: 10 }}>
+            <div style={{ color: '#f1f5f9', fontWeight: 800, fontSize: 14 }}>{product.title}</div>
+            {product.description && <p style={{ color: '#a7f3d0', fontSize: 12, lineHeight: 1.5 }}>{product.description}</p>}
+            <div style={{ color: '#4ade80', fontWeight: 800, fontSize: 13, margin: '8px 0' }}>Earn {formatKes(product.payout_kes || Math.floor(Number(product.price_kes || 0) * 0.25))} per sale</div>
+            <div style={{ color: '#cbd5e1', fontSize: 12, marginBottom: 10 }}>Price: {formatKes(product.price_kes)}</div>
+            <button disabled={promoting === product.id} onClick={() => promoteProduct(product)} style={{ width: '100%', background: '#15803d', color: '#fff', border: 0, borderRadius: 9, padding: 10, fontWeight: 800, cursor: 'pointer' }}>{promoting === product.id ? 'Preparing your link…' : shareLinks[product.id] ? 'Refresh promotion link' : '📣 Promote this product'}</button>
+            {shareLinks[product.id] && <div style={{ marginTop: 10 }}><input readOnly value={shareLinks[product.id]} onFocus={e => e.target.select()} style={{ width: '100%', boxSizing: 'border-box', background: '#0f172a', color: '#bfdbfe', border: '1px solid #334155', borderRadius: 8, padding: 9, fontSize: 11 }} /><button onClick={() => { navigator.clipboard?.writeText(shareLinks[product.id]); setMessage('Promotion link copied.') }} style={{ marginTop: 7, width: '100%', background: '#1d4ed8', color: '#fff', border: 0, borderRadius: 8, padding: 9, fontWeight: 700 }}>Copy promotion link</button></div>}
+          </div>)}
+        </section>}
         {error && <div style={{ color: '#fca5a5', fontSize: 13, padding: 10 }}>{error}</div>}
         {loading ? <div style={{ textAlign: 'center', padding: 48, color: '#64748b' }}>Loading store…</div> :
           filtered.length === 0 ? <div style={{ textAlign: 'center', padding: 56, color: '#64748b' }}>No products available in this category yet.</div> :
