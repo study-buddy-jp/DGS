@@ -44,7 +44,9 @@ export default function AuthPage({ mode = 'login' }) {
         setError('The passwords do not match.')
         return
       }
-      const localPhone = phone.replace(/\D/g, '').replace(/^0+/, '')
+      const enteredDigits = phone.replace(/\D/g, '')
+      // Italy retains the leading zero in international numbers; most other selected countries use it only as a local trunk prefix.
+      const localPhone = countryCode === '+39' ? enteredDigits : enteredDigits.replace(/^0+/, '')
       if (localPhone.length < 4 || localPhone.length > 14 || countryCode.replace(/\D/g, '').length + localPhone.length > 15) {
         setError('Enter a valid phone number for the selected country.')
         return
@@ -64,7 +66,7 @@ export default function AuthPage({ mode = 'login' }) {
             email: email.trim(),
             password,
             adult,
-            phone: countryCode + phone.replace(/\D/g, '').replace(/^0+/, ''),
+            phone: countryCode + (countryCode === '+39' ? phone.replace(/\D/g, '') : phone.replace(/\D/g, '').replace(/^0+/, '')),
             goal: goal.trim(),
             alerts,
           })
