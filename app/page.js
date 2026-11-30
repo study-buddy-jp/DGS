@@ -56,6 +56,7 @@ export default function App() {
       case 'coaching':    return <CoachingPage />
       case 'post_job':    return <PostJobPage />
       case 'store':       return <StorePage />
+      case 'market':      return <StorePage />
       case 'jobs':        return <JobsPage />
       case 'earnings':    return <EarningsPage />
       case 'my_learning': return <MyLearningPage />
