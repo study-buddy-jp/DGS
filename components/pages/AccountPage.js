@@ -48,7 +48,7 @@ export default function AccountPage() {
   const MENU = [
     { icon: '📚', label: 'My Learning',    page: 'my_learning' },
     { icon: '💵', label: 'My Earnings',    page: 'earnings'    },
-    { icon: '🤖', label: 'My Chatbot',     page: 'chatbot'     },
+    { icon: '🤖', label: 'My Bot',         page: 'my_bots'     },
     { icon: '📄', label: 'CV Orders',      page: 'cv'          },
     { icon: '🎯', label: 'Coaching Bookings', page: 'coaching' },
     { icon: '🪪', label: 'Identity Verify', page: 'verify'     },
