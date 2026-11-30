@@ -13,9 +13,32 @@ export default function JobsPage() {
   const [search, setSearch] = useState('')
 
   useEffect(() => {
-    post('/jobs/list', {}).then(r => {
-      if (r.jobs) setJobs(r.jobs)
-    }).finally(() => setLoading(false))
+    Promise.all([
+      post('/jobs/list', {}),
+      post('/employer/jobs/public', {}),
+    ]).then(([legacy, employer]) => {
+      const oldJobs = (legacy.jobs || []).map(j => ({ ...j, source: 'legacy' }))
+      const employerJobs = (employer.jobs || []).map(j => ({
+        id: `employer-${j.id}`,
+        title: j.title,
+        company: j.company_name,
+        description: j.description,
+        category: j.category || 'Other',
+        location: j.location || j.work_mode || 'Remote',
+        budget: j.salary_min != null || j.salary_max != null
+          ? `${j.salary_currency || 'USD'} ${j.salary_min ?? '—'} – ${j.salary_max ?? '—'}`
+          : 'Not specified',
+        type: j.employment_type || 'Employment',
+        requirements: j.requirements,
+        experience_level: j.experience_level,
+        eligible_countries: j.eligible_countries,
+        application_method: j.application_method,
+        application_value: j.application_value,
+        deadline: j.deadline,
+        source: 'employer',
+      }))
+      setJobs([...employerJobs, ...oldJobs])
+    }).catch(() => {}).finally(() => setLoading(false))
   }, [])
 
   const filtered = jobs.filter(j => {
@@ -122,12 +145,18 @@ function JobCard({ job, sponsored }) {
               ))}
             </div>
           )}
-          {job.contact_email && (
+          {job.requirements && <p style={{ fontSize: 12, color: '#cbd5e1', lineHeight: 1.5 }}><strong>Requirements:</strong> {job.requirements}</p>}
+          {job.eligible_countries && <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 8 }}>Eligible countries: {job.eligible_countries}</div>}
+          {job.application_method === 'external' && job.application_value && (
+            <a href={job.application_value} target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()} style={{ display: 'inline-block', background: '#2563eb', color: '#fff', borderRadius: 8, padding: '9px 13px', textDecoration: 'none', fontSize: 12, fontWeight: 800 }}>Apply for this job</a>
+          )}
+          {(job.application_method === 'email' && job.application_value || job.contact_email) && (
             <div style={{ background: '#0f172a', borderRadius: 10, padding: '12px 14px' }}>
               <div style={{ fontSize: 11, color: '#64748b', marginBottom: 4 }}>Apply via email</div>
-              <div style={{ fontSize: 13, color: '#93c5fd', fontWeight: 600 }}>{job.contact_email}</div>
+              <a href={`mailto:${job.application_value || job.contact_email}`} onClick={e => e.stopPropagation()} style={{ fontSize: 13, color: '#93c5fd', fontWeight: 600 }}>{job.application_value || job.contact_email}</a>
             </div>
           )}
+          {job.deadline && <div style={{ fontSize: 11, color: '#fbbf24', marginTop: 8 }}>Application deadline: {job.deadline}</div>}
           <div style={{ fontSize: 11, color: '#475569', marginTop: 8 }}>
             Posted: {job.posted_at ? new Date(job.posted_at).toLocaleDateString() : 'Recently'}
           </div>

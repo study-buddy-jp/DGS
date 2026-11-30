@@ -110,6 +110,10 @@ export default function StorePage() {
           <button onClick={() => navigate('learn')} style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', fontSize: 20 }}>←</button>
           <h1 style={{ fontSize: 18, fontWeight: 800, color: '#f1f5f9', margin: 0 }}>🛍️ Digital Store</h1>
         </div>
+        <button onClick={() => navigate('post_job')} style={{ width: '100%', textAlign: 'left', background: '#102d27', border: '1px solid #166534', borderRadius: 12, padding: 13, margin: '4px 0 12px', color: '#f1f5f9', cursor: 'pointer' }}>
+          <div style={{ fontSize: 13, fontWeight: 800 }}>🏢 For Employers — Post a Job</div>
+          <div style={{ color: '#a7f3d0', fontSize: 11, marginTop: 4 }}>Publish your first job listing free and manage applications links.</div>
+        </button>
         <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search products…" style={{ width: '100%', background: '#1e293b', border: '1px solid #334155', borderRadius: 10, padding: '10px 14px', color: '#f1f5f9', fontSize: 14, boxSizing: 'border-box' }} />
       </div>
 
