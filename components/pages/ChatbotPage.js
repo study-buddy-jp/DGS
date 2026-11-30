@@ -172,8 +172,8 @@ export default function ChatbotPage() {
           </section>
 
           <section style={cardStyle}>
-            <h2 style={{ fontSize: 16, fontWeight: 850, marginBottom: 5 }}>2. Choose your plan</h2>
-            <p style={{ color: '#94a3b8', fontSize: 12, marginBottom: 13 }}>Your existing subscription options and prices are unchanged.</p>
+            <h2 style={{ fontSize: 16, fontWeight: 850, marginBottom: 5 }}>2. Select your intended plan</h2>
+            <p style={{ color: '#94a3b8', fontSize: 12, marginBottom: 13 }}>Choose the plan you intend to subscribe to. Subscription activation is confirmed separately after payment.</p>
             <div style={{ display: 'grid', gap: 9 }}>
               {PLANS.map(plan => (
                 <label key={plan.id} style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#0f172a', border: form.plan === plan.id ? '1px solid #3b82f6' : '1px solid #334155', borderRadius: 12, padding: 12, cursor: 'pointer' }}>
@@ -199,7 +199,7 @@ export default function ChatbotPage() {
           <section style={{ ...cardStyle, marginTop: 14, borderColor: '#2563eb' }}>
             <div style={{ fontSize: 11, color: '#60a5fa', fontWeight: 800, letterSpacing: .5 }}>YOUR SHAREABLE CHAT LINK</div>
             <h2 style={{ fontSize: 17, fontWeight: 850, margin: '7px 0' }}>{form.business_name || 'Your business'}</h2>
-            <p style={{ color: '#94a3b8', fontSize: 12, marginBottom: 12 }}>Anyone with this link can open your branded chat page and message your business assistant.</p>
+            <p style={{ color: '#94a3b8', fontSize: 12, marginBottom: 12 }}>Anyone with this link can open your branded chat page and message your business assistant. Choosing a plan here does not activate a paid subscription.</p>
             <input readOnly value={chatUrl} onFocus={e => e.target.select()} style={{ ...fieldStyle, fontSize: 12, marginBottom: 10 }} aria-label="Shareable business chat link" />
             <div style={{ display: 'flex', gap: 9 }}>
               <button type="button" onClick={copyLink} style={{ flex: 1, background: '#2563eb', color: '#fff', border: 0, borderRadius: 10, padding: 12, fontWeight: 800, cursor: 'pointer' }}>{copied ? '✓ Copied' : 'Copy link'}</button>

@@ -66,10 +66,8 @@ export default function App() {
       case 'chatbot':   return <ChatbotPage />
 
       // Still coming
-      case 'chatbot':
       case 'community':
       case 'affiliate':
-      case 'market':
       case 'tasks':
       case 'verify':
         return <ComingSoonPage name={page} />
