@@ -67,17 +67,26 @@ export default function CoachingPage() {
 
   async function payCard() {
     if (!slot) return
+    // Reserve the new tab during the user's click; opening it after fetch may
+    // be blocked by browsers and strand a valid checkout URL.
+    const paymentWindow = window.open('about:blank', '_blank')
     setLoading(true)
     setError('')
     try {
       const r = await post('/coaching/book/card', { slot_type: slot.id, ...form })
       if (!r.ok || !r.url) {
+        if (paymentWindow) paymentWindow.close()
         setError(r.error || 'Card payment could not be started.')
         return
       }
-      window.open(r.url, '_blank', 'noopener,noreferrer')
+      if (paymentWindow) paymentWindow.location.href = r.url
+      else {
+        window.location.assign(r.url)
+        return
+      }
       resetBooking()
     } catch {
+      if (paymentWindow) paymentWindow.close()
       setError('Card payment failed. Please try again.')
     } finally {
       setLoading(false)

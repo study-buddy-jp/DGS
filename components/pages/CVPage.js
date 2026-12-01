@@ -83,18 +83,32 @@ export default function CVPage() {
   }
 
   async function payCard() {
+    if (!pkg) { setError('Choose a CV package first.'); return }
+    // Open synchronously inside the click handler so browser popup blockers
+    // cannot discard the checkout window after the network request completes.
+    const paymentWindow = window.open('about:blank', '_blank')
     setLoading(true); setError('')
     try {
       const r = await post('/cv/request/card', { package: pkg.id, details: JSON.stringify(form) })
       if (r.ok && r.url) {
-        window.open(r.url, '_blank', 'noopener,noreferrer')
-        setForm({ name: '', email: '', phone: '', current_role: '', industry: '', notes: '' })
-        setPhone('')
-        setPkg(null)
-        setStep('pick')
-      } else setError(r.error || 'Card payment could not be started.')
-    } catch { setError('Payment failed') }
-    finally { setLoading(false) }
+        if (paymentWindow) {
+          paymentWindow.location.href = r.url
+          setForm({ name: '', email: '', phone: '', current_role: '', industry: '', notes: '' })
+          setPhone('')
+          setPkg(null)
+          setStep('pick')
+        } else {
+          window.location.assign(r.url)
+          return
+        }
+      } else {
+        if (paymentWindow) paymentWindow.close()
+        setError(r.error || 'Card payment could not be started.')
+      }
+    } catch {
+      if (paymentWindow) paymentWindow.close()
+      setError('Payment failed')
+    } finally { setLoading(false) }
   }
 
   if (!user) return (
