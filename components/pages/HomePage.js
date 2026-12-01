@@ -5,18 +5,18 @@ import { post } from '../../lib/api'
 import { formatKes } from '../../lib/currency'
 
 const SHORTCUTS = [
-  { icon: '🎓', title: 'Learn skills', detail: 'Build practical skills', page: 'learn', tint: '#1d4ed8' },
-  { icon: '🤖', title: 'AI tools', detail: 'Build your business assistant', page: 'tools', tint: '#6d28d9' },
-  { icon: '💼', title: 'Find opportunities', detail: 'Explore jobs and work', page: 'jobs', tint: '#047857' },
-  { icon: '🛍️', title: 'Marketplace', detail: 'Explore digital products', page: 'store', tint: '#b45309' },
-  { icon: '📈', title: 'Grow & earn', detail: 'Discover ways to earn', page: 'earn', tint: '#0e7490' },
-  { icon: '👤', title: 'Your account', detail: 'Manage your DGS profile', page: 'account', tint: '#475569' },
+  { icon: '🏢', title: 'Business Hub', detail: 'Manage and grow your business', page: 'business_hub', tint: '#047857' },
+  { icon: '🤖', title: 'AI Studio', detail: 'Build business assistants and automations', page: 'tools', tint: '#6d28d9' },
+  { icon: '🛍️', title: 'Marketplace', detail: 'Discover products and services', page: 'store', tint: '#b45309' },
+  { icon: '💼', title: 'Opportunities', detail: 'Find jobs, clients and work', page: 'jobs', tint: '#047857' },
+  { icon: '📣', title: 'Marketing & growth', detail: 'Promote products and reach customers', page: 'earn', tint: '#0e7490' },
+  { icon: '👤', title: 'Your account', detail: 'Wallet, orders and subscriptions', page: 'account', tint: '#475569' },
 ]
 
 const PILLARS = [
-  { number: '01', title: 'Learn', text: 'Build useful digital and professional skills.' },
-  { number: '02', title: 'Build', text: 'Use practical tools to create and grow.' },
-  { number: '03', title: 'Connect', text: 'Discover opportunities, products and people.' },
+  { number: '01', title: 'Operate', text: 'Organize your business, customers and services.' },
+  { number: '02', title: 'Automate', text: 'Use AI and connected tools to save time.' },
+  { number: '03', title: 'Grow', text: 'Reach customers, sell and discover opportunities.' },
 ]
 
 export default function HomePage() {
@@ -69,14 +69,14 @@ export default function HomePage() {
               {user ? <>Welcome back,<br /><span style={{ color: '#93c5fd' }}>{firstName}.</span></> : <>Build your future.<br /><span style={{ color: '#93c5fd' }}>Grow without limits.</span></>}
             </h1>
             <p style={{ maxWidth: 590, color: '#c0cde0', fontSize: 15, lineHeight: 1.75, margin: '0 0 26px' }}>
-              Learn valuable skills, build with AI, discover work and explore digital products — all from one connected platform.
+              Run your business, automate customer service, discover opportunities and access useful digital services — all from one connected platform.
             </p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 11 }}>
               <button onClick={() => navigate(user ? 'tools' : 'signup')} style={{ background: 'linear-gradient(135deg,#3b82f6,#2563eb)', color: '#fff', border: 0, borderRadius: 13, padding: '14px 19px', fontWeight: 850, fontSize: 13, cursor: 'pointer', boxShadow: '0 9px 26px #2563eb55' }}>
                 {user ? 'Explore DGS tools' : 'Get started'} <span aria-hidden>→</span>
               </button>
               <button onClick={() => navigate('learn')} style={{ background: '#ffffff0d', color: '#e2e8f0', border: '1px solid #64748b66', borderRadius: 13, padding: '14px 19px', fontWeight: 750, fontSize: 13, cursor: 'pointer' }}>
-                Explore learning
+                Explore Business Hub
               </button>
             </div>
           </div>
@@ -182,7 +182,7 @@ export default function HomePage() {
 
         <section style={{ marginTop: 38, paddingBottom: 18 }}>
           <div style={{ color: '#60a5fa', fontSize: 10, letterSpacing: 1.8, fontWeight: 850, textTransform: 'uppercase', marginBottom: 7 }}>How DGS works</div>
-          <h2 style={{ fontSize: 21, fontWeight: 850, marginBottom: 17 }}>One platform. Three ways forward.</h2>
+          <h2 style={{ fontSize: 21, fontWeight: 850, marginBottom: 17 }}>One platform. Three ways to grow.</h2>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,190px),1fr))', gap: 11 }}>
             {PILLARS.map(item => <div key={item.number} style={{ borderTop: '1px solid #334155', padding: '16px 4px 8px' }}>
               <div style={{ color: '#60a5fa', fontSize: 11, fontWeight: 900, marginBottom: 10 }}>{item.number}</div>
