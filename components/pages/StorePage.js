@@ -95,12 +95,28 @@ export default function StorePage() {
 
   async function buyCard(product) {
     if (!user) { navigate('login'); return }
+    // Open synchronously from the click event to avoid popup-blocker failures.
+    const paymentWindow = window.open('about:blank', '_blank')
     setBusy(true); setMessage('')
-    const referral = getStoreReferral(product.id)
-    const r = await post('/pay/card', { skill: `PROD:${product.id}`, back: 'dgs', ...(referral ? { ref: referral } : {}) })
-    setBusy(false)
-    if (r.ok && r.url) window.open(r.url, '_blank', 'noopener,noreferrer')
-    else setMessage(r.error || 'Card payment is not available right now.')
+    try {
+      const referral = getStoreReferral(product.id)
+      const r = await post('/pay/card', { skill: `PROD:${product.id}`, back: 'dgs', ...(referral ? { ref: referral } : {}) })
+      if (r.ok && r.url) {
+        if (paymentWindow) paymentWindow.location.href = r.url
+        else {
+          window.location.assign(r.url)
+          return
+        }
+      } else {
+        if (paymentWindow) paymentWindow.close()
+        setMessage(r.error || 'Card payment is not available right now.')
+      }
+    } catch {
+      if (paymentWindow) paymentWindow.close()
+      setMessage('Could not contact the payment service. Please try again.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
