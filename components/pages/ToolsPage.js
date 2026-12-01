@@ -71,9 +71,9 @@ export default function ToolsPage() {
     <div style={{ minHeight: '100vh', background: '#0f172a', paddingBottom: 80 }}>
       {/* Header */}
       <div style={{ padding: '24px 20px 16px', background: '#0f172a', borderBottom: '1px solid #1e293b' }}>
-        <h1 style={{ fontSize: 22, fontWeight: 900, color: '#f1f5f9' }}>🛠️ Tools & Services</h1>
+        <h1 style={{ fontSize: 22, fontWeight: 900, color: '#f1f5f9' }}>🛠️ AI Studio & Services</h1>
         <p style={{ fontSize: 13, color: '#64748b', marginTop: 4 }}>
-          AI-powered tools to grow your business and career
+          AI assistants and practical paid services for individuals and businesses
         </p>
       </div>
 

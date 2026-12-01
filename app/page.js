@@ -16,6 +16,7 @@ import EarningsPage from '../components/pages/EarningsPage'
 import MyLearningPage from '../components/pages/MyLearningPage'
 import AdminPage from '../components/pages/AdminPage'
 import ChatbotPage from '../components/pages/ChatbotPage'
+import BusinessHubPage from '../components/pages/BusinessHubPage'
 
 function PageLoader() {
   return (
@@ -50,6 +51,7 @@ export default function App() {
       case 'login':    return <AuthPage mode="login" />
       case 'signup':   return <AuthPage mode="signup" />
       case 'tools':    return <ToolsPage />
+      case 'business_hub': return <BusinessHubPage />
       case 'learn':    return <LearnPage />
       case 'earn':     return <EarnPage />
       case 'account':  return <AccountPage />
