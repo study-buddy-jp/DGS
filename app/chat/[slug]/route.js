@@ -1,7 +1,9 @@
 const BACKEND = process.env.NEXT_PUBLIC_API_URL || 'https://skillsacademy.onrender.com'
 
-export async function GET(_request, { params }) {
-  const slug = encodeURIComponent(params.slug || '')
+export async function GET(_request, context) {
+  // Next.js 15 route-handler params are asynchronous.
+  const { slug: rawSlug } = await context.params
+  const slug = encodeURIComponent(rawSlug || '')
   if (!slug) return new Response('Not found', { status: 404 })
   try {
     const upstream = await fetch(`${BACKEND}/chat/${slug}`, { cache: 'no-store' })
