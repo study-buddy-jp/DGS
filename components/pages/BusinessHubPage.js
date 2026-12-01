@@ -28,6 +28,7 @@ const GROUPS = [
       { icon: '💼', title: 'Jobs & opportunities', detail: 'Discover work or reach potential employees.', page: 'jobs', status: 'Available' },
       { icon: '📊', title: 'Business analytics', detail: 'Review sales, orders and business performance.', page: null, status: 'Coming next' },
       { icon: '🧰', title: 'Professional services', detail: 'Find providers for complex business tasks.', page: 'store', status: 'Marketplace available' },
+      { icon: '📚', title: 'Resources & learning', detail: 'Access existing lessons and practical guides.', page: 'learn', status: 'Available' },
     ],
   },
 ]
