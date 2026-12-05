@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
 import { post } from '../../lib/api'
+import { useApp } from '../../lib/context'
 
 const STORAGE_KEY = 'dgs_tech_community_v1'
 const MEMBERS = [
@@ -35,19 +36,19 @@ export default function LearnPage() {
 
   useEffect(() => {
     try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null')
+      const saved = JSON.parse(localStorage.getItem(storageKey) || 'null')
       setMessages(Array.isArray(saved) && saved.length ? saved : welcomeMessages())
     } catch {
       setMessages(welcomeMessages())
     }
-  }, [])
+  }, [storageKey])
 
   useEffect(() => {
     if (messages.length) {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(messages.slice(-100))) } catch {}
+      try { localStorage.setItem(storageKey, JSON.stringify(messages.slice(-100))) } catch {}
       bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
     }
-  }, [messages])
+  }, [messages, storageKey])
 
   async function sendMessage(value = draft) {
     const message = String(value || '').trim()
@@ -81,12 +82,26 @@ export default function LearnPage() {
     const fresh = welcomeMessages()
     setMessages(fresh)
     setError('')
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh)) } catch {}
+    try { localStorage.setItem(storageKey, JSON.stringify(fresh)) } catch {}
   }
 
   function memberFor(name) {
     return MEMBERS.find(member => member.id === name)
   }
+
+  if (!user) return (
+    <main style={{ minHeight: '100dvh', background: '#08111f', color: '#e5edf8', display: 'grid', placeItems: 'center', padding: 24, paddingBottom: 100 }}>
+      <section style={{ maxWidth: 420, textAlign: 'center', background: '#102033', border: '1px solid #29415f', borderRadius: 22, padding: 26 }}>
+        <div style={{ fontSize: 48, marginBottom: 12 }}>💬</div>
+        <h1 style={{ fontSize: 23, fontWeight: 900, marginBottom: 9 }}>Join the DGS Tech Community</h1>
+        <p style={{ color: '#9fb1c8', fontSize: 13, lineHeight: 1.7, marginBottom: 20 }}>Sign in or create your DGS account to join the conversation with our AI technology personalities.</p>
+        <div style={{ display: 'flex', gap: 9 }}>
+          <button onClick={() => navigate('login')} style={{ flex: 1, border: '1px solid #34516f', borderRadius: 12, padding: 12, background: '#172b43', color: '#dbeafe', fontWeight: 800, cursor: 'pointer' }}>Sign in</button>
+          <button onClick={() => navigate('signup')} style={{ flex: 1, border: 0, borderRadius: 12, padding: 12, background: '#2563eb', color: '#fff', fontWeight: 800, cursor: 'pointer' }}>Create account</button>
+        </div>
+      </section>
+    </main>
+  )
 
   return (
     <main style={{ minHeight: '100dvh', background: '#08111f', color: '#e5edf8', paddingBottom: 'calc(82px + env(safe-area-inset-bottom))', display: 'flex', flexDirection: 'column' }}>
