@@ -250,6 +250,7 @@ export default function CommunityChatHub({onBack}) {
  async function ignoreGroupCall(){ignoredGroupCallRef.current=groupCall?.call_id||'';setGroupCall(null);setGroupCallPhase('idle');setGroupCallError('')}
  async function toggleGroupMic(){const room=groupRoomRef.current;if(!room)return;const next=!groupMuted;await room.localParticipant.setMicrophoneEnabled(!next);setGroupMuted(next)}
  async function toggleGroupCamera(){const room=groupRoomRef.current;if(!room)return;const next=!groupCameraEnabled;await room.localParticipant.setCameraEnabled(next);setGroupCameraEnabled(next)}
+ // One-to-one calls use LiveKit media rooms; signalling secrets stay on the backend.
  async function connectCall(call,isCaller){
   if(!call?.id||callSetupRef.current===call.id)return
   callSetupRef.current=call.id;setCallError('');setCallPhase('connecting')
