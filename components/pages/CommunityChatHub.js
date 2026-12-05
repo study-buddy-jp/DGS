@@ -14,7 +14,7 @@ export default function CommunityChatHub({onBack}) {
  const [createOpen,setCreateOpen]=useState(false),[groupName,setGroupName]=useState(''),[description,setDescription]=useState(''),[visibility,setVisibility]=useState('private')
  const [inviteName,setInviteName]=useState(''),[showMembers,setShowMembers]=useState(false),[replyTo,setReplyTo]=useState(null)
  const [typingPeers,setTypingPeers]=useState([]),[recording,setRecording]=useState(false)
- const [notifications,setNotifications]=useState([]),[unreadCount,setUnreadCount]=useState(0),[notificationsOpen,setNotificationsOpen]=useState(false),[notificationOffset,setNotificationOffset]=useState(0)
+ const [notifications,setNotifications]=useState([]),[unreadCount,setUnreadCount]=useState(0),[notificationsOpen,setNotificationsOpen]=useState(false),[notificationOffset,setNotificationOffset]=useState(0),[notificationsHasMore,setNotificationsHasMore]=useState(false)
  const [reportTarget,setReportTarget]=useState(null),[reportReason,setReportReason]=useState(''),[reporting,setReporting]=useState(false)
  const recorderRef=useRef(null),recordingStreamRef=useRef(null),recordedChunksRef=useRef([]),typingTimerRef=useRef(null),recordingTargetRef=useRef(null)
 
@@ -31,9 +31,11 @@ export default function CommunityChatHub({onBack}) {
  const refreshNotifications=useCallback(async(offset=0,append=false)=>{
   const r=await post('/community/notifications/list',{limit:30,offset})
   if(r?.ok===false)throw new Error(r.error||'Could not load notifications.')
-  setNotifications(current=>append?[...current,...(r.notifications||[])]:r.notifications||[])
-  setUnreadCount(Number(r.unread_count||0))
-  setNotificationOffset(offset+(r.notifications||[]).length)
+  const items=r.notifications||[]
+  setNotifications(current=>append?[...current,...items]:items)
+  if(!append)setUnreadCount(Number(r.unread_count||0))
+  setNotificationOffset(offset+items.length)
+  setNotificationsHasMore(items.length===30)
  },[])
  const openPerson=useCallback(async(p)=>{
   setPerson(p);setGroup(null);setReplyTo(null);setTypingPeers([]);setError('');setLoading(true)
@@ -169,7 +171,7 @@ export default function CommunityChatHub({onBack}) {
      <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8,marginBottom:8}}><b style={{fontSize:12}}>Notifications</b><button onClick={markAllNotificationsRead} disabled={!unreadCount} style={tiny}>Mark all read</button></div>
      {!notifications.length&&<div style={{fontSize:11,color:'#8298b1',padding:12,textAlign:'center'}}>You're all caught up.</div>}
      {notifications.map(item=><button key={item.id} onClick={()=>openNotification(item)} style={{display:'block',width:'100%',textAlign:'left',padding:9,marginBottom:5,border:0,borderRadius:8,background:item.read_ts?'#10243a':'#163b50',color:'#e5edf8',cursor:'pointer'}}><div style={{fontSize:11,fontWeight:item.read_ts?500:800}}>{item.actor?.display_name||'DGS Community'} · {item.message||item.kind}</div><small style={{display:'block',fontSize:9,color:'#8da4be',marginTop:4}}>{item.created_ts?new Date(item.created_ts*1000).toLocaleString():''}</small></button>)}
-     {notifications.length>=notificationOffset&&<button onClick={()=>refreshNotifications(notificationOffset,true).catch(e=>setError(e.message))} style={{...btn,width:'100%',marginTop:4}}>Load older notifications</button>}
+     {notificationsHasMore&&<button onClick={()=>refreshNotifications(notificationOffset,true).catch(e=>setError(e.message))} style={{...btn,width:'100%',marginTop:4}}>Load older notifications</button>}
     </div>}</div>
   </header>
   <div style={{display:'flex',gap:6,padding:10,borderBottom:'1px solid #26394e'}}>
