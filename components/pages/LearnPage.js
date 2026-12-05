@@ -22,6 +22,8 @@ const MEMBERS = [
 ]
 const STARTERS = ['I want to build a website', 'HTML, CSS and JavaScript: who goes first?', 'Help me plan my first app', 'What are we debating today?']
 
+const msgAction = { border: '1px solid #36506e', borderRadius: 7, background: '#10233a', color: '#b8cbe0', padding: '3px 6px', fontSize: 11, cursor: 'pointer' }
+
 function welcomeMessages() {
   return [
     { id: 'welcome-1', speaker: 'Community Host', text: 'Welcome to the Tech Community! Pull up a seat. You are the only human member here; the rest of us are AI technology personalities. We can debate, joke, challenge ideas and build things together.', time: Date.now() },
@@ -39,8 +41,23 @@ export default function LearnPage() {
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
   const [showMembers, setShowMembers] = useState(false)
+  const [showSearch, setShowSearch] = useState(false)
+  const [search, setSearch] = useState('')
+  const [replyTo, setReplyTo] = useState(null)
+  const [reactionPicker, setReactionPicker] = useState(null)
   const bottomRef = useRef(null)
   const inputRef = useRef(null)
+  const visibleMessages = messages.filter(item => !search.trim() || (item.speaker + ' ' + item.text).toLowerCase().includes(search.trim().toLowerCase()))
+
+  function addReaction(id, emoji) {
+    setMessages(current => current.map(item => {
+      if (item.id !== id) return item
+      const reactions = item.reactions || []
+      const exists = reactions.some(reaction => reaction.emoji === emoji)
+      return { ...item, reactions: exists ? reactions.filter(reaction => reaction.emoji !== emoji) : [...reactions, { emoji, count: 1 }] }
+    }))
+    setReactionPicker(null)
+  }
 
   useEffect(() => {
     try {
@@ -61,14 +78,17 @@ export default function LearnPage() {
   async function sendMessage(value = draft) {
     const message = String(value || '').trim()
     if (!message || sending) return
-    const userMessage = { id: `user-${Date.now()}`, speaker: 'You', text: message.slice(0, 2000), time: Date.now() }
+    const reply = replyTo
+    const contextMessage = reply ? 'Replying to ' + reply.speaker + ': ' + reply.text.slice(0, 180) + '\\n' + message : message
+    const userMessage = { id: `user-${Date.now()}`, speaker: 'You', text: message.slice(0, 2000), time: Date.now(), replyTo: reply ? { speaker: reply.speaker, text: reply.text.slice(0, 180) } : null, reactions: [] }
     const history = messages.slice(-12).map(({ speaker, text }) => ({ speaker, text }))
     setMessages(current => [...current, userMessage])
     setDraft('')
+    setReplyTo(null)
     setError('')
     setSending(true)
     try {
-      const result = await post('/community/tech-chat', { message: userMessage.text, history })
+      const result = await post('/community/tech-chat', { message: contextMessage.slice(0, 2400), history })
       const replies = result?.messages || result?.data?.messages
       if (!Array.isArray(replies) || !replies.length) throw new Error(result?.error || result?.data?.error || 'The community could not respond. Please try again.')
       const next = replies.slice(0, 4).map((reply, index) => ({
@@ -121,6 +141,7 @@ export default function LearnPage() {
               <div style={{ fontSize: 16, fontWeight: 850, color: '#f8fafc' }}>DGS Tech Community</div>
               <div style={{ fontSize: 11, color: '#7dd3fc', marginTop: 3 }}>You + AI tech personalities · A friendly place to build</div>
             </div>
+            <button type="button" onClick={() => { setShowSearch(value => !value); setSearch('') }} aria-label="Search messages" style={{ border: '1px solid #29415f', background: '#10233a', color: '#cfe4ff', borderRadius: 12, padding: '9px 11px', fontSize: 15, cursor: 'pointer' }}>⌕</button>
             <button type="button" onClick={() => setShowMembers(value => !value)} aria-label="Show community members" style={{ border: '1px solid #29415f', background: '#10233a', color: '#cfe4ff', borderRadius: 12, padding: '9px 11px', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>👥 {MEMBERS.length}</button>
           </div>
           {showMembers && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, marginTop: 13 }}>
@@ -136,15 +157,26 @@ export default function LearnPage() {
         </div>
       </section>
 
-      <section aria-live="polite" style={{ width: '100%', maxWidth: 850, margin: '0 auto', padding: '16px 14px 18px', flex: 1 }}>
-        {messages.map(message => {
+      {showSearch && <div style={{ width: '100%', maxWidth: 850, margin: '0 auto', padding: '9px 14px', background: '#0d1a2b' }}><input autoFocus value={search} onChange={event => setSearch(event.target.value)} placeholder="Search messages…" style={{ width: '100%', background: '#102033', color: '#fff', border: '1px solid #34516f', borderRadius: 10, padding: 10 }} /><div style={{ color: '#8da4be', fontSize: 10, marginTop: 4 }}>{visibleMessages.length} matching messages</div></div>}
+      <section aria-live="polite" style={{ width: '100%', maxWidth: 850, margin: '0 auto', padding: '16px 14px 18px', flex: 1, minHeight: 0, overflowY: 'auto' }}>
+        {visibleMessages.map(message => {
           const member = memberFor(message.speaker)
           const isYou = message.speaker === 'You'
           return <div key={message.id} style={{ display: 'flex', flexDirection: isYou ? 'row-reverse' : 'row', alignItems: 'flex-end', gap: 8, marginBottom: 13 }}>
             <div aria-hidden style={{ width: 32, height: 32, flex: '0 0 32px', display: 'grid', placeItems: 'center', borderRadius: 12, background: isYou ? '#1d4ed8' : '#172b43', border: '1px solid #2c4562', fontSize: 16 }}>{isYou ? '🙂' : member?.emoji || '🧑‍💻'}</div>
             <div style={{ maxWidth: 'min(84%, 590px)', minWidth: 0 }}>
               <div style={{ fontSize: 10, fontWeight: 800, color: isYou ? '#93c5fd' : member?.color || '#a5b4fc', margin: '0 5px 5px', textAlign: isYou ? 'right' : 'left' }}>{message.speaker}</div>
-              <div style={{ background: isYou ? '#173b70' : '#13243a', border: '1px solid #263e59', borderRadius: isYou ? '15px 15px 4px 15px' : '15px 15px 15px 4px', padding: '11px 13px', fontSize: 13, lineHeight: 1.65, color: '#e2e8f0', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{message.text}</div>
+              {message.replyTo && <div style={{ background: '#0c1a2a', borderLeft: '3px solid #60a5fa', padding: '5px 8px', fontSize: 10, color: '#9eb6d1' }}>↪ {message.replyTo.speaker}: {message.replyTo.text}</div>}
+              <div style={{ background: isYou ? '#173b70' : '#13243a', border: '1px solid #263e59', borderRadius: isYou ? '15px 15px 4px 15px' : '15px 15px 15px 4px', padding: '11px 13px', fontSize: 13, lineHeight: 1.65, color: '#e2e8f0', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{message.text}
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 5, marginTop: 6 }}>
+                  <button type="button" title="Reply" onClick={() => { setReplyTo(message); inputRef.current?.focus() }} style={msgAction}>↩</button>
+                  <button type="button" title="React" onClick={() => setReactionPicker(reactionPicker === message.id ? null : message.id)} style={msgAction}>☺</button>
+                  <button type="button" title="Copy" onClick={() => navigator.clipboard?.writeText(message.text)} style={msgAction}>▢</button>
+                  {isYou && <button type="button" title="Delete message" onClick={() => setMessages(current => current.filter(item => item.id !== message.id))} style={msgAction}>×</button>}
+                </div>
+                {reactionPicker === message.id && <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>{['👍','❤️','😂','💡','🔥'].map(emoji => <button key={emoji} onClick={() => addReaction(message.id, emoji)} style={msgAction}>{emoji}</button>)}</div>}
+                {!!message.reactions?.length && <div style={{ display: 'flex', gap: 5, marginTop: 6 }}>{message.reactions.map(reaction => <button key={reaction.emoji} onClick={() => addReaction(message.id, reaction.emoji)} style={msgAction}>{reaction.emoji} {reaction.count}</button>)}</div>}
+              </div>
             </div>
           </div>
         })}
@@ -154,6 +186,7 @@ export default function LearnPage() {
       </section>
 
       <section style={{ width: '100%', maxWidth: 850, margin: '0 auto', padding: '0 14px 12px' }}>
+        {replyTo && <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#10233a', borderLeft: '3px solid #60a5fa', padding: '7px 9px', marginBottom: 7, borderRadius: 8 }}><span style={{ flex: 1, fontSize: 10, color: '#a9c1dc' }}>Replying to {replyTo.speaker}: {replyTo.text.slice(0, 100)}</span><button onClick={() => setReplyTo(null)} style={msgAction}>×</button></div>}
         <div style={{ display: 'flex', gap: 7, overflowX: 'auto', paddingBottom: 10 }}>
           {STARTERS.map(starter => <button key={starter} type="button" disabled={sending} onClick={() => sendMessage(starter)} style={{ flex: '0 0 auto', border: '1px solid #29415f', background: '#10233a', color: '#bfdbfe', borderRadius: 999, padding: '8px 11px', fontSize: 11, cursor: sending ? 'wait' : 'pointer', whiteSpace: 'nowrap' }}>{starter}</button>)}
         </div>
