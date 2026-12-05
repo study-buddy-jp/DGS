@@ -4,6 +4,7 @@ import { useApp } from '../lib/context'
 
 const NAV = [
   { id: 'home', icon: '⌂', label: 'Home' },
+  { id: 'chats', icon: '☏', label: 'Chats' },
   { id: 'store', icon: '▦', label: 'Market' },
   { id: 'tools', icon: '✦', label: 'AI Studio' },
   { id: 'business_hub', icon: '▣', label: 'Business' },
@@ -44,7 +45,7 @@ export default function BottomNav() {
       `}</style>
       <div style={{ maxWidth: 760, margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'space-around', gap: 5 }}>
         {NAV.map(item => {
-          const active = page === item.id || (item.id === 'store' && ['market','affiliate'].includes(page)) || (item.id === 'business_hub' && ['jobs','post_job','earn','earnings','tasks','coaching','cv','learn','my_learning'].includes(page)) || (item.id === 'tools' && ['chatbot','chatbot_builder'].includes(page)) || (item.id === 'account' && ['my_bots'].includes(page))
+          const active = page === item.id || (item.id === 'chats' && ['learn','my_learning'].includes(page)) || (item.id === 'store' && ['market','affiliate'].includes(page)) || (item.id === 'business_hub' && ['jobs','post_job','earn','earnings','tasks','coaching','cv'].includes(page)) || (item.id === 'tools' && ['chatbot','chatbot_builder'].includes(page)) || (item.id === 'account' && ['my_bots'].includes(page))
           const isPressed = pressed === item.id
           return <button
             className="dgs-nav-tab"

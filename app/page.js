@@ -51,7 +51,8 @@ export default function App() {
       case 'signup':   return <AuthPage mode="signup" />
       case 'tools':    return <ToolsPage />
       case 'business_hub': return <BusinessHubPage />
-      case 'learn':    return <LearnPage />
+      case 'learn':
+      case 'chats':    return <LearnPage />
       case 'earn':     return <EarnPage />
       case 'account':  return <AccountPage />
 
