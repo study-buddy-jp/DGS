@@ -159,7 +159,7 @@ export default function LearnPage() {
   }
 
   if (!user) return (
-    <main style={{ minHeight: '100dvh', background: '#08111f', color: '#e5edf8', display: 'grid', placeItems: 'center', padding: 24, paddingBottom: 100 }}>
+    <main style={{ minHeight: '100dvh', background: '#08111f', color: '#e5edf8', display: 'grid', placeItems: 'center', padding: 24, paddingBottom: 70 }}>
       <section style={{ maxWidth: 420, textAlign: 'center', background: '#102b25', border: '1px solid #29415f', borderRadius: 22, padding: 26 }}>
         <div style={{ fontSize: 48, marginBottom: 12 }}>💬</div>
         <h1 style={{ fontSize: 23, fontWeight: 900, marginBottom: 9 }}>Join the DGS Tech Community</h1>
@@ -173,8 +173,8 @@ export default function LearnPage() {
   )
 
   return (
-    <main style={{ height: 'calc(100dvh - 66px)', minHeight: 420, overflow: 'hidden', background: '#08111f', color: '#e5edf8', paddingBottom: 'env(safe-area-inset-bottom)', display: 'flex', flexDirection: 'column' }}>
-      <header style={{ position: 'sticky', top: 0, zIndex: 20, background: 'rgba(7,24,20,.98)', backdropFilter: 'blur(16px)', borderBottom: '1px solid #1e4939', padding: '15px 16px 12px' }}>
+    <main style={{ height: 'calc(100dvh - 66px - env(safe-area-inset-bottom))', minHeight: 360, overflow: 'hidden', background: '#08111f', color: '#e5edf8', paddingBottom: 0, boxSizing: 'border-box', display: 'flex', flexDirection: 'column' }}>
+      <header style={{ position: 'sticky', top: 0, zIndex: 20, background: 'rgba(7,24,20,.98)', backdropFilter: 'blur(16px)', borderBottom: '1px solid #1e4939', padding: '10px 12px 8px' }}>
         <div style={{ maxWidth: 850, margin: '0 auto' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
             <div style={{ width: 44, height: 44, borderRadius: 15, display: 'grid', placeItems: 'center', fontSize: 23, background: 'linear-gradient(135deg,#075e54,#128c7e)' }}>💬</div>
@@ -187,7 +187,7 @@ export default function LearnPage() {
             <button type="button" onClick={() => setShowMembers(value => !value)} aria-label="Show community members" style={{ border: '1px solid #29415f', background: '#10233a', color: '#cfe4ff', borderRadius: 12, padding: '9px 11px', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>👥 {MEMBERS.length}</button>
             <button type="button" onClick={() => setShowToolbox(value => !value)} aria-label="Show technology toolkits" style={{ border: '1px solid #29415f', background: '#10233a', color: '#cfe4ff', borderRadius: 12, padding: '9px 11px', fontSize: 12, cursor: 'pointer' }}>🧰</button>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
             <label htmlFor="dgs-chat-tone" style={{ color: '#b8d8cb', fontSize: 11, fontWeight: 800 }}>CONVERSATION STYLE</label>
             <select id="dgs-chat-tone" value={tone} onChange={event => { setTone(event.target.value); try { localStorage.setItem('dgs_tech_chat_tone', event.target.value) } catch {} }} style={{ background: '#102b25', color: '#e5fff4', border: '1px solid #28634d', borderRadius: 10, padding: '8px 11px', fontSize: 12, outline: 'none' }}>
               <option value="adaptive">Adaptive · Follows the conversation</option>
@@ -216,15 +216,8 @@ export default function LearnPage() {
         <div style={{ fontSize: 9, color: '#7dd3fc', marginBottom: 5 }}>SPECIALISTS ON THIS TOPIC</div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>{suggestedToolkits.map(item => <span key={item} style={{ border: '1px solid #285477', background: '#102a43', color: '#bfdbfe', borderRadius: 999, padding: '4px 8px', fontSize: 9 }}>{item}</span>)}</div>
       </div>}
-      <section style={{ width: '100%', maxWidth: 850, margin: '0 auto', padding: '14px 14px 0' }}>
-        <div style={{ background: 'linear-gradient(120deg,#102a43,#172554)', border: '1px solid #244568', borderRadius: 16, padding: '13px 15px' }}>
-          <div style={{ fontSize: 12, fontWeight: 800, color: '#bfdbfe', marginBottom: 4 }}>YOUR CHAT ROOM</div>
-          <div style={{ fontSize: 12, lineHeight: 1.6, color: '#cbd5e1' }}>Choose the team's tone above. Every specialist is an AI personality. They join in when you send a message — no unsolicited chat spam.</div>
-        </div>
-      </section>
-
       {showSearch && <div style={{ width: '100%', maxWidth: 850, margin: '0 auto', padding: '9px 14px', background: '#0d1a2b' }}><input autoFocus value={search} onChange={event => setSearch(event.target.value)} placeholder="Search messages…" style={{ width: '100%', background: '#102033', color: '#fff', border: '1px solid #34516f', borderRadius: 10, padding: 10 }} /><div style={{ color: '#8da4be', fontSize: 10, marginTop: 4 }}>{visibleMessages.length} matching messages</div></div>}
-      <section aria-live="polite" style={{ width: '100%', maxWidth: 850, margin: '0 auto', padding: '16px 14px 18px', flex: 1, minHeight: 0, overflowY: 'auto' }}>
+      <section aria-live="polite" style={{ width: '100%', maxWidth: 850, margin: '0 auto', padding: '10px 12px 8px', flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch' }}>
         {messages.length === 0 && <div style={{ minHeight: '100%', display: 'grid', placeItems: 'center', padding: '28px 12px' }}>
           <div style={{ maxWidth: 430, textAlign: 'center', border: '1px solid #285044', background: 'linear-gradient(145deg,#102b25,#102033)', borderRadius: 22, padding: '25px 20px' }}>
             <div style={{ display: 'flex', justifyContent: 'center', gap: 7, fontSize: 25, marginBottom: 13 }}>🌐 ⚡ 🐍 🎨</div>
@@ -238,9 +231,9 @@ export default function LearnPage() {
         {visibleMessages.map(message => {
           const member = memberFor(message.speaker)
           const isYou = message.speaker === 'You'
-          return <div key={message.id} style={{ display: 'flex', flexDirection: isYou ? 'row-reverse' : 'row', alignItems: 'flex-end', gap: 8, marginBottom: 13 }}>
+          return <div key={message.id} style={{ display: 'flex', flexDirection: isYou ? 'row-reverse' : 'row', alignItems: 'flex-end', gap: 7, marginBottom: 10, width: '100%', minWidth: 0 }}>
             <div aria-hidden style={{ width: 32, height: 32, flex: '0 0 32px', display: 'grid', placeItems: 'center', borderRadius: 12, background: isYou ? '#1d4ed8' : '#172b43', border: '1px solid #2c4562', fontSize: 16 }}>{isYou ? '🙂' : member?.emoji || '🧑‍💻'}</div>
-            <div style={{ maxWidth: 'min(84%, 590px)', minWidth: 0 }}>
+            <div style={{ width: 'min(78%, 590px)', minWidth: 0, maxWidth: 'calc(100% - 39px)' }}>
               <div style={{ fontSize: 10, fontWeight: 800, color: isYou ? '#93c5fd' : member?.color || '#a5b4fc', margin: '0 5px 5px', textAlign: isYou ? 'right' : 'left' }}>{message.speaker} <span style={{ fontSize: 9, fontWeight: 400, color: '#647b95' }}>{new Date(message.time || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></div>
               {message.replyTo && <div style={{ background: '#0c1a2a', borderLeft: '3px solid #60a5fa', padding: '5px 8px', fontSize: 10, color: '#9eb6d1' }}>↪ {message.replyTo.speaker}: {message.replyTo.text}</div>}
               <div style={{ background: isYou ? '#173b70' : '#13243a', border: '1px solid #285044', borderRadius: isYou ? '15px 15px 4px 15px' : '15px 15px 15px 4px', padding: '11px 13px', fontSize: 13, lineHeight: 1.65, color: '#e2e8f0', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{message.text}
@@ -261,7 +254,7 @@ export default function LearnPage() {
         <div ref={bottomRef} />
       </section>
 
-      <section style={{ width: '100%', maxWidth: 850, margin: '0 auto', padding: '0 14px 12px' }}>
+      <section style={{ width: '100%', maxWidth: 850, margin: '0 auto', padding: '0 12px 8px' }}>
         {replyTo && <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#10233a', borderLeft: '3px solid #60a5fa', padding: '7px 9px', marginBottom: 7, borderRadius: 8 }}><span style={{ flex: 1, fontSize: 10, color: '#a9c1dc' }}>Replying to {replyTo.speaker}: {replyTo.text.slice(0, 100)}</span><button onClick={() => setReplyTo(null)} style={msgAction}>×</button></div>}
         <div style={{ display: 'flex', gap: 7, overflowX: 'auto', paddingBottom: 10 }}>
           {STARTERS.map(starter => <button key={starter} type="button" disabled={sending} onClick={() => sendMessage(starter)} style={{ flex: '0 0 auto', border: '1px solid #29415f', background: '#10233a', color: '#bfdbfe', borderRadius: 999, padding: '8px 11px', fontSize: 11, cursor: sending ? 'wait' : 'pointer', whiteSpace: 'nowrap' }}>{starter}</button>)}
@@ -270,7 +263,7 @@ export default function LearnPage() {
           <textarea ref={inputRef} value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); sendMessage() } }} rows={1} maxLength={2000} placeholder="Say something to the tech team…" aria-label="Message the tech community" style={{ flex: 1, minWidth: 0, resize: 'none', maxHeight: 120, border: 0, outline: 0, background: 'transparent', color: '#f8fafc', padding: '10px 8px', font: 'inherit', fontSize: 13, lineHeight: 1.5 }} />
           <button type="submit" disabled={sending || !draft.trim()} aria-label="Send message" style={{ width: 43, height: 43, flex: '0 0 43px', border: 0, borderRadius: 13, background: sending || !draft.trim() ? '#334b43' : '#128c7e', color: '#fff', fontSize: 18, cursor: sending || !draft.trim() ? 'not-allowed' : 'pointer' }}>➤</button>
         </form>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 10, padding: '8px 3px 0' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 10, padding: '5px 3px 0' }}>
           <button type="button" onClick={clearChat} style={{ border: 0, background: 'transparent', color: '#7f9ab8', fontSize: 10, cursor: 'pointer' }}>Reset conversation</button>
         </div>
       </section>
