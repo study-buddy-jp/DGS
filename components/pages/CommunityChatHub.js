@@ -49,7 +49,7 @@ export default function CommunityChatHub({onBack}) {
    person?post('/community/chat/typing',{peer_username:person.username}):post('/community/chat/typing',{group_id:group.id})
   ])
   if(m?.ok!==false)setMessages(m.messages||[])
-  if(t?.ok!==false)setTypingPeers(person?(t.typing?['Typing…']:[]):(t.typing||[]))
+  if(t?.ok!==false)setTypingPeers(person?(t.typing?['Someone']:[]):(t.typing||[]))
  }catch{}},2200);return()=>window.clearInterval(id)},[person,group])
  useEffect(()=>()=>{if(typingTimerRef.current)window.clearTimeout(typingTimerRef.current);if(recorderRef.current&&recorderRef.current.state!=='inactive')recorderRef.current.stop();recordingStreamRef.current?.getTracks().forEach(track=>track.stop())},[])
 
@@ -188,7 +188,7 @@ export default function CommunityChatHub({onBack}) {
      </div>
      <div style={{padding:9,borderTop:'1px solid #26394e',background:'#0b1929'}}>
       {replyTo&&<div style={{fontSize:10,color:'#9fc4e8',marginBottom:5}}>Replying to {replyTo.speaker||'member'} <button onClick={()=>setReplyTo(null)} style={btn}>Cancel</button></div>}
-      {typingPeers.length>0&&<div style={{fontSize:10,color:'#7dd3fc',padding:'2px 4px 6px'}}>{typingPeers.join(', ')} {typingPeers.length===1&&person?'is typing…':'are typing…'}</div>}
+      {typingPeers.length>0&&<div style={{fontSize:10,color:'#7dd3fc',padding:'2px 4px 6px'}}>{typingPeers.join(', ')} {typingPeers.length===1?'is typing…':'are typing…'}</div>}
       <div style={{display:'flex',gap:6,alignItems:'center'}}><button type="button" onClick={recording?stopVoiceNote:startVoiceNote} disabled={loading} style={{...btn,background:recording?'#7f1d1d':'#142b43',color:recording?'#fee2e2':'#dbeafe'}}>{recording?'■ Stop':'🎙 Voice'}</button><label style={{...btn,padding:'9px 10px',cursor:'pointer'}} title="Attach a photo or video">＋<input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" onChange={uploadAttachment} disabled={loading} style={{display:'none'}}/></label><input value={draft} onChange={e=>handleDraftChange(e.target.value)} onBlur={()=>{if(typingTimerRef.current)window.clearTimeout(typingTimerRef.current);if(person)post('/community/chat/typing',{peer_username:person.username,is_typing:false}).catch(()=>{});if(group)post('/community/chat/typing',{group_id:group.id,is_typing:false}).catch(()=>{})}} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}}} placeholder={group?'Message this group…':'Write a private message…'} style={{...field,flex:1,minWidth:0}}/>{group&&<button onClick={askAI} disabled={loading||!draft.trim()} style={{...btn,background:'#174b62'}}>Ask AI</button>}<button onClick={send} disabled={loading||!draft.trim()} style={{...btn,background:'#145c58'}}>Send</button></div>
       {group&&group.role==='owner'&&<div style={{textAlign:'right',marginTop:6}}><button onClick={()=>manage('archive')} style={{...btn,color:'#fca5a5'}}>Archive group</button></div>}
       {group&&group.role!=='owner'&&<div style={{textAlign:'right',marginTop:6}}><button onClick={()=>manage('leave')} style={btn}>Leave group</button></div>}
