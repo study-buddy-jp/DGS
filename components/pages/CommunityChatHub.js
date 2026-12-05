@@ -51,7 +51,7 @@ export default function CommunityChatHub({onBack}) {
   if(m?.ok!==false)setMessages(m.messages||[])
   if(t?.ok!==false)setTypingPeers(person?(t.typing?['Someone']:[]):(t.typing||[]))
  }catch{}},2200);return()=>window.clearInterval(id)},[person,group])
- useEffect(()=>()=>{if(typingTimerRef.current)window.clearTimeout(typingTimerRef.current);if(recorderRef.current&&recorderRef.current.state!=='inactive')recorderRef.current.stop();recordingStreamRef.current?.getTracks().forEach(track=>track.stop())},[])
+ useEffect(()=>()=>{if(typingTimerRef.current)window.clearTimeout(typingTimerRef.current);if(recorderRef.current&&recorderRef.current.state!=='inactive'){recorderRef.current.onstop=null;recorderRef.current.stop()}recordingStreamRef.current?.getTracks().forEach(track=>track.stop());recordingTargetRef.current=null},[])
 
  async function send(){
   const text=draft.trim();if(!text||loading)return;setLoading(true);setError('')
