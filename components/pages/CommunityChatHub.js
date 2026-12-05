@@ -1,0 +1,135 @@
+'use client'
+import { useCallback, useEffect, useState } from 'react'
+import { post } from '../../lib/api'
+const panel={background:'#0d1b2b',border:'1px solid #26394e',borderRadius:14}
+const field={width:'100%',boxSizing:'border-box',border:'1px solid #344b63',borderRadius:10,padding:'10px 12px',background:'#10243a',color:'#e5edf8',fontSize:13}
+const btn={border:'1px solid #36506e',borderRadius:9,background:'#142b43',color:'#dbeafe',padding:'8px 11px',fontSize:11,fontWeight:800,cursor:'pointer'}
+const rowStyle={display:'flex',width:'100%',alignItems:'center',gap:9,padding:'9px 6px',border:0,borderBottom:'1px solid #1b3045',background:'transparent',color:'#e5edf8',textAlign:'left',cursor:'pointer'}
+
+export default function CommunityChatHub({onBack}) {
+ const [tab,setTab]=useState('people'),[query,setQuery]=useState(''),[members,setMembers]=useState([]),[inbox,setInbox]=useState([])
+ const [groups,setGroups]=useState([]),[discover,setDiscover]=useState([]),[invites,setInvites]=useState([])
+ const [person,setPerson]=useState(null),[group,setGroup]=useState(null),[messages,setMessages]=useState([]),[groupMembers,setGroupMembers]=useState([])
+ const [draft,setDraft]=useState(''),[loading,setLoading]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
+ const [createOpen,setCreateOpen]=useState(false),[groupName,setGroupName]=useState(''),[description,setDescription]=useState(''),[visibility,setVisibility]=useState('private')
+ const [inviteName,setInviteName]=useState(''),[showMembers,setShowMembers]=useState(false),[replyTo,setReplyTo]=useState(null)
+
+ const refreshPeople=useCallback(async(q='')=>{
+  const [d,i]=await Promise.all([post('/community/chat/directory',{query:q}),post('/community/inbox',{})])
+  if(d?.ok!==false)setMembers(d.members||[])
+  if(i?.ok!==false)setInbox(i.conversations||[])
+ },[])
+ const refreshGroups=useCallback(async()=>{
+  const r=await post('/community/chat/groups',{})
+  if(r?.ok===false)throw new Error(r.error||'Could not load groups.')
+  setGroups(r.groups||[]);setDiscover(r.discover||[]);setInvites(r.invites||[])
+ },[])
+ const openPerson=useCallback(async(p)=>{
+  setPerson(p);setGroup(null);setReplyTo(null);setError('');setLoading(true)
+  try{const r=await post('/community/messages/list',{peer_username:p.username});if(r?.ok===false)throw new Error(r.error||'Could not load conversation.');setMessages(r.messages||[])}
+  catch(e){setMessages([]);setError(e.message)}finally{setLoading(false)}
+ },[])
+ const openGroup=useCallback(async(g)=>{
+  setGroup(g);setPerson(null);setReplyTo(null);setError('');setLoading(true)
+  try{
+   const [m,p]=await Promise.all([post('/community/chat/groups/messages',{group_id:g.id}),post('/community/chat/groups/members',{group_id:g.id})])
+   if(m?.ok===false)throw new Error(m.error||'Could not load group messages.')
+   if(p?.ok===false)throw new Error(p.error||'Could not load group members.')
+   setMessages(m.messages||[]);setGroupMembers(p.members||[]);setGroup(p.group||g)
+  }catch(e){setMessages([]);setError(e.message)}finally{setLoading(false)}
+ },[])
+
+ useEffect(()=>{let active=true;(async()=>{try{const b=await post('/community/chat/bootstrap',{});if(b?.ok===false)throw new Error(b.error||'Could not prepare community profile.');await Promise.all([refreshPeople(),refreshGroups()])}catch(e){if(active)setError(e.message)}})();return()=>{active=false}},[refreshPeople,refreshGroups])
+ useEffect(()=>{if(tab!=='people')return;const id=window.setTimeout(()=>refreshPeople(query).catch(()=>{}),250);return()=>window.clearTimeout(id)},[query,tab,refreshPeople])
+ useEffect(()=>{if(!person&&!group)return;const id=window.setInterval(async()=>{try{const r=person?await post('/community/messages/list',{peer_username:person.username}):await post('/community/chat/groups/messages',{group_id:group.id});if(r?.ok!==false)setMessages(r.messages||[])}catch{}},6000);return()=>window.clearInterval(id)},[person,group])
+
+ async function send(){
+  const text=draft.trim();if(!text||loading)return;setLoading(true);setError('')
+  try{
+   if(person){const r=await post('/community/messages/send',{peer_username:person.username,text});if(r?.ok===false)throw new Error(r.error||'Message could not be sent.');setMessages(v=>[...v,{id:'local-'+Date.now(),text,created_ts:Math.floor(Date.now()/1000),is_mine:true}])}
+   else if(group){const r=await post('/community/chat/groups/send',{group_id:group.id,text,reply_to:replyTo?{id:replyTo.id,speaker:replyTo.speaker,text:replyTo.text}:null});if(r?.ok===false)throw new Error(r.error||'Message could not be sent.');const m=await post('/community/chat/groups/messages',{group_id:group.id});setMessages(m.messages||[])}
+   setDraft('');setReplyTo(null);refreshPeople()
+  }catch(e){setError(e.message)}finally{setLoading(false)}
+ }
+ async function createGroup(e){
+  e.preventDefault();setLoading(true);setError('')
+  try{const r=await post('/community/chat/groups/create',{name:groupName,description,visibility});if(r?.ok===false)throw new Error(r.error||'Could not create group.');setCreateOpen(false);await refreshGroups();await openGroup({id:r.group_id,name:groupName,description,visibility,role:'owner',member_count:1});setGroupName('');setDescription('')}
+  catch(e){setError(e.message)}finally{setLoading(false)}
+ }
+ async function join(g){try{const r=await post('/community/chat/groups/join',{group_id:g.id});if(r?.ok===false)throw new Error(r.error||'Could not join group.');await refreshGroups();await openGroup({...g,is_member:true,role:'member'})}catch(e){setError(e.message)}}
+ async function inviteResponse(invite,decision){try{const r=await post('/community/chat/groups/invite/respond',{invite_id:invite.id,decision});if(r?.ok===false)throw new Error(r.error||'Could not update invitation.');await refreshGroups();if(decision==='accept')await openGroup({id:invite.group_id,name:invite.group_name,role:'member'})}catch(e){setError(e.message)}}
+ async function invite(){if(!group||!inviteName.trim())return;const r=await post('/community/chat/groups/invite',{group_id:group.id,username:inviteName.trim()});if(r?.ok===false)setError(r.error||'Invitation failed.');else{setNotice('Invitation sent.');setInviteName('')}}
+ async function askAI(){if(!group||!draft.trim()){setError('Write a question for the AI specialists first.');return}setLoading(true);setError('');try{const r=await post('/community/chat/groups/ai-reply',{group_id:group.id,question:draft.trim()});if(r?.ok===false)throw new Error(r.error||'AI specialists unavailable.');setMessages(v=>[...v,...(r.messages||[])]);setDraft('')}catch(e){setError(e.message)}finally{setLoading(false)}}
+ async function manage(action,username=''){const r=await post('/community/chat/groups/manage',{group_id:group.id,action,username});if(r?.ok===false){setError(r.error||'Group update failed.');return}if(action==='leave'||action==='archive'){setGroup(null);setMessages([]);refreshGroups()}else{const m=await post('/community/chat/groups/members',{group_id:group.id});setGroupMembers(m.members||[])}}
+ async function report(type,username='',messageId=''){const reason=window.prompt('Briefly describe the concern for DGS moderators:');if(!reason?.trim())return;const r=await post('/community/chat/report',{report_type:type,username,group_id:group?.id||'',message_id:messageId,reason:reason.trim()});if(r?.ok===false)setError(r.error||'Report failed.');else setNotice('Report sent to DGS moderators.')}
+ async function block(p){if(!window.confirm('Block @'+p.username+'? Neither of you will be able to message the other.'))return;const r=await post('/community/chat/block',{username:p.username});if(r?.ok===false)setError(r.error||'Could not block member.');else{setNotice('Member blocked.');setPerson(null);setMessages([]);refreshPeople()}}
+
+ const title=group?.name||person?.display_name||'Choose a conversation'
+ return <main style={{height:'calc(100dvh - 66px - env(safe-area-inset-bottom))',minHeight:0,display:'flex',flexDirection:'column',background:'#08111f',color:'#e5edf8',overflow:'hidden'}}>
+  <header style={{padding:12,display:'flex',alignItems:'center',gap:10,borderBottom:'1px solid #26394e',background:'#0b1929'}}>
+   <button onClick={onBack} style={btn}>← AI Team</button><div style={{flex:1,minWidth:0}}><b style={{fontSize:15}}>DGS Community</b><div style={{fontSize:10,color:'#91a8c0'}}>People and AI specialists, together</div></div>
+  </header>
+  <div style={{display:'flex',gap:6,padding:10,borderBottom:'1px solid #26394e'}}>
+   <button onClick={()=>setTab('people')} style={{...btn,flex:1,background:tab==='people'?'#174b62':'#10243a'}}>People & messages</button>
+   <button onClick={()=>setTab('groups')} style={{...btn,flex:1,background:tab==='groups'?'#174b62':'#10243a'}}>Groups{invites.length?' · '+invites.length:''}</button>
+  </div>
+  {(error||notice)&&<div role="status" style={{padding:8,background:error?'#421f2a':'#12382f',color:error?'#fecaca':'#a7f3d0',fontSize:11}}>{error||notice}<button onClick={()=>{setError('');setNotice('')}} style={{float:'right',border:0,background:'transparent',color:'inherit'}}>×</button></div>}
+  <div className="dgs-community-layout" style={{flex:1,minHeight:0,display:'grid',gridTemplateColumns:'minmax(220px,310px) minmax(0,1fr)'}}>
+   <aside style={{minHeight:0,overflowY:'auto',borderRight:'1px solid #26394e',background:'#0b1929',padding:12}}>
+    {tab==='people'?<>
+     <input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Find DGS members…" style={field}/>
+     <Section>RECENT CHATS</Section>{inbox.map((p,i)=><Person key={'inbox-'+(p.username||i)} p={p} active={person?.username===p.username} onClick={()=>openPerson({username:p.username,display_name:p.display_name||p.username,avatar_url:p.avatar_url})}/>)}
+     <Section>DGS MEMBERS</Section>{members.map(p=><Person key={p.username} p={p} active={person?.username===p.username} onClick={()=>openPerson(p)}/>)}
+     {!members.length&&<p style={{color:'#8298b1',fontSize:11}}>No matching public members found.</p>}
+    </>:<>
+     <button onClick={()=>setCreateOpen(true)} style={{...btn,width:'100%',background:'#145c58'}}>＋ Create a group</button>
+     {invites.length>0&&<><Section>INVITATIONS</Section>{invites.map(inv=><div key={inv.id} style={{...panel,padding:10,marginBottom:8}}><b style={{fontSize:12}}>{inv.group_name}</b><p style={{fontSize:10,color:'#8298b1'}}>Invited by {inv.invited_by}</p><button onClick={()=>inviteResponse(inv,'accept')} style={btn}>Accept</button> <button onClick={()=>inviteResponse(inv,'decline')} style={btn}>Decline</button></div>)}</>}
+     <Section>MY GROUPS</Section>{groups.map(g=><button key={g.id} onClick={()=>openGroup(g)} style={{...rowStyle,background:group?.id===g.id?'#153b50':'transparent'}}><Avatar name={g.name}/><span style={{flex:1,textAlign:'left'}}><b>{g.name}</b><small style={{display:'block',color:'#8298b1'}}>{g.member_count} members · {g.visibility}</small></span></button>)}
+     {!groups.length&&<p style={{fontSize:11,color:'#8298b1'}}>You have not joined any groups yet.</p>}
+     <Section>DISCOVER PUBLIC GROUPS</Section>{discover.map(g=><div key={g.id} style={{...panel,padding:10,marginBottom:8}}><b style={{fontSize:12}}>{g.name}</b><p style={{fontSize:10,color:'#8298b1'}}>{g.description||'Open DGS community group'} · {g.member_count} members</p><button onClick={()=>join(g)} style={btn}>Join group</button></div>)}
+    </>}
+   </aside>
+   <section style={{minWidth:0,minHeight:0,display:'flex',flexDirection:'column',background:'#081522'}}>
+    {(person||group)?<>
+     <div style={{padding:10,borderBottom:'1px solid #26394e',display:'flex',alignItems:'center',gap:8}}><Avatar name={title}/><div style={{flex:1,minWidth:0}}><b style={{fontSize:13}}>{title}</b><div style={{fontSize:10,color:'#8ba4bd'}}>{group?(group.member_count||groupMembers.length)+' members · '+group.visibility+' group':'@'+person.username}</div></div>
+      {person&&<><button onClick={()=>report('member',person.username)} style={btn}>Report</button><button onClick={()=>block(person)} style={btn}>Block</button></>}
+      {group&&<><button onClick={()=>setShowMembers(v=>!v)} style={btn}>Members</button><button onClick={()=>report('group')} style={btn}>Report</button></>}
+     </div>
+     {group&&showMembers&&<div style={{padding:9,borderBottom:'1px solid #26394e',maxHeight:170,overflowY:'auto'}}>
+      <div style={{display:'flex',gap:5,marginBottom:8}}><input value={inviteName} onChange={e=>setInviteName(e.target.value)} placeholder="Invite by @username" style={{...field,flex:1}}/><button onClick={invite} style={btn}>Invite</button></div>
+      {groupMembers.map(m=><div key={m.username} style={{display:'flex',alignItems:'center',gap:6,padding:4,fontSize:10}}><Avatar name={m.display_name}/><span style={{flex:1}}>{m.display_name} · {m.role}</span>{group.role==='owner'&&m.role==='member'&&<button onClick={()=>manage('promote',m.username)} style={btn}>Make mod</button>}{['owner','moderator'].includes(group.role)&&m.role==='member'&&<button onClick={()=>manage('remove',m.username)} style={btn}>Remove</button>}</div>)}
+     </div>}
+     <div style={{flex:1,minHeight:0,overflowY:'auto',padding:13,display:'flex',flexDirection:'column',gap:9}}>
+      {loading&&!messages.length&&<small style={{color:'#8298b1'}}>Loading conversation…</small>}
+      {messages.map(m=><div key={m.id} style={{alignSelf:m.is_mine?'flex-end':'flex-start',maxWidth:'min(82%,560px)',background:m.is_mine?'#1d4ed8':m.is_ai?'#183b45':'#14263a',border:'1px solid #29415f',borderRadius:13,padding:'9px 11px',overflowWrap:'anywhere'}}>
+       <b style={{display:'block',fontSize:9,color:m.is_ai?'#7dd3fc':'#b8d0e7',marginBottom:4}}>{m.speaker||(m.is_mine?'You':person?.display_name||'Member')}</b>
+       {m.reply_to&&<div style={{borderLeft:'2px solid #7dd3fc',paddingLeft:7,marginBottom:5,fontSize:10}}>{m.reply_to.speaker}: {m.reply_to.text}</div>}
+       <div style={{fontSize:12,lineHeight:1.5,whiteSpace:'pre-wrap'}}>{m.text}</div>
+       <div style={{display:'flex',justifyContent:'flex-end',gap:8,marginTop:5}}><small style={{fontSize:8,color:'#9bb3ca'}}>{m.created_ts?new Date(m.created_ts*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):''}</small>{group&&<button onClick={()=>setReplyTo(m)} style={tiny}>Reply</button>}{!m.is_mine&&<button onClick={()=>report('message',person?.username||'',m.id)} style={tiny}>Report</button>}</div>
+      </div>)}
+      {!messages.length&&!loading&&<div style={{margin:'auto',textAlign:'center',color:'#8298b1',fontSize:12}}>Start the conversation. Keep it respectful and helpful.</div>}
+     </div>
+     <div style={{padding:9,borderTop:'1px solid #26394e',background:'#0b1929'}}>
+      {replyTo&&<div style={{fontSize:10,color:'#9fc4e8',marginBottom:5}}>Replying to {replyTo.speaker||'member'} <button onClick={()=>setReplyTo(null)} style={btn}>Cancel</button></div>}
+      <div style={{display:'flex',gap:6}}><input value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}}} placeholder={group?'Message this group…':'Write a private message…'} style={{...field,flex:1}}/>{group&&<button onClick={askAI} disabled={loading||!draft.trim()} style={{...btn,background:'#174b62'}}>Ask AI</button>}<button onClick={send} disabled={loading||!draft.trim()} style={{...btn,background:'#145c58'}}>Send</button></div>
+      {group&&['owner','moderator'].includes(group.role)&&<div style={{textAlign:'right',marginTop:6}}><button onClick={()=>manage('archive')} style={{...btn,color:'#fca5a5'}}>Archive group</button></div>}
+      {group&&group.role!=='owner'&&<div style={{textAlign:'right',marginTop:6}}><button onClick={()=>manage('leave')} style={btn}>Leave group</button></div>}
+     </div>
+    </>:<div style={{flex:1,display:'grid',placeItems:'center',padding:24,textAlign:'center',color:'#8298b1'}}><div><div style={{fontSize:38}}>💬</div><b style={{display:'block',color:'#dbeafe',margin:8}}>Your DGS conversations</b><span style={{fontSize:12}}>Choose a member or group, or create a group.</span></div></div>}
+   </section>
+  </div>
+  {createOpen&&<div role="dialog" aria-modal="true" style={{position:'fixed',inset:0,zIndex:80,background:'rgba(0,0,0,.72)',display:'grid',placeItems:'center',padding:16}}><form onSubmit={createGroup} style={{...panel,width:'min(100%,420px)',padding:18}}>
+   <h2 style={{margin:'0 0 12px',fontSize:16}}>Create a DGS group</h2>
+   <label style={label}>Group name<input required maxLength={80} value={groupName} onChange={e=>setGroupName(e.target.value)} style={{...field,marginTop:5}}/></label>
+   <label style={{...label,marginTop:12}}>Description<input maxLength={300} value={description} onChange={e=>setDescription(e.target.value)} style={{...field,marginTop:5}}/></label>
+   <label style={{...label,marginTop:12}}>Who can join?<select value={visibility} onChange={e=>setVisibility(e.target.value)} style={{...field,marginTop:5}}><option value="public">Public — discoverable by DGS members</option><option value="private">Private — invitation only</option></select></label>
+   <div style={{display:'flex',gap:8,marginTop:16}}><button type="button" onClick={()=>setCreateOpen(false)} style={{...btn,flex:1}}>Cancel</button><button type="submit" disabled={loading} style={{...btn,flex:1,background:'#145c58'}}>Create group</button></div>
+  </form></div>}
+  <style>{'@media(max-width:680px){.dgs-community-layout{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(140px,34%) minmax(0,1fr)}.dgs-community-layout>aside{border-right:0!important;border-bottom:1px solid #26394e}}'}</style>
+ </main>
+}
+function Avatar({name,src}){return <span style={{width:34,height:34,flex:'0 0 34px',borderRadius:50,display:'grid',placeItems:'center',overflow:'hidden',background:'#174b62',color:'#dbeafe',fontSize:12,fontWeight:900}}>{src?<img src={src} alt="" style={{width:'100%',height:'100%',objectFit:'cover'}}/>:String(name||'D').charAt(0).toUpperCase()}</span>}
+function Person({p,active,onClick}){return <button onClick={onClick} style={{...rowStyle,background:active?'#153b50':'transparent'}}><Avatar name={p.display_name||p.username} src={p.avatar_url}/><span style={{minWidth:0,flex:1,textAlign:'left'}}><b style={{display:'block',fontSize:11}}>{p.display_name||p.username}</b><small style={{color:'#8298b1',fontSize:9}}>@{p.username}{p.is_online?' · online':''}</small></span>{p.unread>0&&<b style={{background:'#0f766e',borderRadius:99,padding:'3px 6px',fontSize:9}}>{p.unread}</b>}</button>}
+function Section({children}){return <div style={{margin:'15px 0 7px',color:'#7f9bb5',fontSize:10,fontWeight:850}}>{children}</div>}
+const label={display:'block',color:'#b8cbe0',fontSize:11,fontWeight:750}
+const tiny={border:0,background:'transparent',color:'#bfdbfe',fontSize:9,cursor:'pointer'}
