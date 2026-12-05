@@ -13,6 +13,8 @@ export default function CommunityChatHub({onBack}) {
  const [draft,setDraft]=useState(''),[loading,setLoading]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
  const [createOpen,setCreateOpen]=useState(false),[groupName,setGroupName]=useState(''),[description,setDescription]=useState(''),[visibility,setVisibility]=useState('private')
  const [inviteName,setInviteName]=useState(''),[showMembers,setShowMembers]=useState(false),[replyTo,setReplyTo]=useState(null)
+ const [typingPeers,setTypingPeers]=useState([]),[recording,setRecording]=useState(false)
+ const recorderRef=useRef(null),recordingStreamRef=useRef(null),recordedChunksRef=useRef([]),typingTimerRef=useRef(null)
 
  const refreshPeople=useCallback(async(q='')=>{
   const [d,i]=await Promise.all([post('/community/chat/directory',{query:q}),post('/community/inbox',{})])
@@ -41,10 +43,22 @@ export default function CommunityChatHub({onBack}) {
 
  useEffect(()=>{let active=true;(async()=>{try{const b=await post('/community/chat/bootstrap',{});if(b?.ok===false)throw new Error(b.error||'Could not prepare community profile.');await Promise.all([refreshPeople(),refreshGroups()])}catch(e){if(active)setError(e.message)}})();return()=>{active=false}},[refreshPeople,refreshGroups])
  useEffect(()=>{if(tab!=='people')return;const id=window.setTimeout(()=>refreshPeople(query).catch(()=>{}),250);return()=>window.clearTimeout(id)},[query,tab,refreshPeople])
- useEffect(()=>{if(!person&&!group)return;const id=window.setInterval(async()=>{try{const r=person?await post('/community/messages/list',{peer_username:person.username}):await post('/community/chat/groups/messages',{group_id:group.id});if(r?.ok!==false)setMessages(r.messages||[])}catch{}},6000);return()=>window.clearInterval(id)},[person,group])
+ useEffect(()=>{if(!person&&!group)return;const id=window.setInterval(async()=>{try{
+  const [m,t]=await Promise.all([
+   person?post('/community/messages/list',{peer_username:person.username}):post('/community/chat/groups/messages',{group_id:group.id}),
+   person?post('/community/chat/typing',{peer_username:person.username}):post('/community/chat/typing',{group_id:group.id})
+  ])
+  if(m?.ok!==false)setMessages(m.messages||[])
+  if(t?.ok!==false)setTypingPeers(person?(t.typing?['Typing…']:[]):(t.typing||[]))
+ }catch{}},2200);return()=>window.clearInterval(id)},[person,group])
+ useEffect(()=>()=>{if(typingTimerRef.current)window.clearTimeout(typingTimerRef.current);if(recorderRef.current&&recorderRef.current.state!=='inactive')recorderRef.current.stop();recordingStreamRef.current?.getTracks().forEach(track=>track.stop())},[])
 
  async function send(){
   const text=draft.trim();if(!text||loading)return;setLoading(true);setError('')
+  if(typingTimerRef.current)window.clearTimeout(typingTimerRef.current)
+  if(person)post('/community/chat/typing',{peer_username:person.username,is_typing:false}).catch(()=>{})
+  if(group)post('/community/chat/typing',{group_id:group.id,is_typing:false}).catch(()=>{})
+  setTypingPeers([])
   try{
    if(person){const r=await post('/community/messages/send',{peer_username:person.username,text});if(r?.ok===false)throw new Error(r.error||'Message could not be sent.');setMessages(v=>[...v,{id:'local-'+Date.now(),text,created_ts:Math.floor(Date.now()/1000),is_mine:true}])}
    else if(group){const r=await post('/community/chat/groups/send',{group_id:group.id,text,reply_to:replyTo?{id:replyTo.id,speaker:replyTo.speaker,text:replyTo.text}:null});if(r?.ok===false)throw new Error(r.error||'Message could not be sent.');const m=await post('/community/chat/groups/messages',{group_id:group.id});setMessages(m.messages||[])}
@@ -74,6 +88,50 @@ export default function CommunityChatHub({onBack}) {
    if(group){const refreshed=await post('/community/chat/groups/messages',{group_id:group.id});setMessages(refreshed.messages||[])}
    else{const refreshed=await post('/community/messages/list',{peer_username:person.username});setMessages(refreshed.messages||[])}
   }catch(e){setError(e.message||'Attachment upload failed.')}finally{setLoading(false)}
+ }
+ async function sendVoiceBlob(blob){
+  if(!blob||!blob.size)return
+  if(blob.size>14*1024*1024){setError('Voice notes must be smaller than 14 MB.');return}
+  const mime=(blob.type||'audio/webm').split(';')[0].toLowerCase()
+  setLoading(true);setError('')
+  try{
+   const encoded=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||'').split(',')[1]||'');reader.onerror=()=>reject(new Error('Could not read the voice note.'));reader.readAsDataURL(blob)})
+   const uploaded=await post('/community/media/upload',{file_b64:encoded,mime_type:mime})
+   if(uploaded?.ok===false)throw new Error(uploaded.error||'Voice note upload failed.')
+   const payload={text:'',media_url:uploaded.url,media_type:'audio'}
+   const sent=person?await post('/community/messages/send',{peer_username:person.username,...payload}):await post('/community/chat/groups/send',{group_id:group.id,...payload})
+   if(sent?.ok===false)throw new Error(sent.error||'Voice note could not be sent.')
+   const refreshed=person?await post('/community/messages/list',{peer_username:person.username}):await post('/community/chat/groups/messages',{group_id:group.id})
+   if(refreshed?.ok!==false)setMessages(refreshed.messages||[])
+  }catch(e){setError(e.message||'Voice note could not be sent.')}finally{setLoading(false)}
+ }
+ async function startVoiceNote(){
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){setError('Voice recording is not supported by this browser.');return}
+  try{
+   const stream=await navigator.mediaDevices.getUserMedia({audio:true})
+   recordingStreamRef.current=stream;recordedChunksRef.current=[]
+   const candidates=['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg']
+   const mime=candidates.find(type=>window.MediaRecorder.isTypeSupported?.(type))
+   const recorder=mime?new window.MediaRecorder(stream,{mimeType:mime}):new window.MediaRecorder(stream)
+   recorderRef.current=recorder
+   recorder.ondataavailable=event=>{if(event.data?.size)recordedChunksRef.current.push(event.data)}
+   recorder.onerror=()=>setError('The voice recording stopped unexpectedly.')
+   recorder.onstop=()=>{const blob=new Blob(recordedChunksRef.current,{type:recorder.mimeType||mime||'audio/webm'});recordedChunksRef.current=[];recordingStreamRef.current?.getTracks().forEach(track=>track.stop());recordingStreamRef.current=null;sendVoiceBlob(blob)}
+   recorder.start();setRecording(true);setError('')
+  }catch(e){setError(e.name==='NotAllowedError'?'Allow microphone access to record a voice note.':'Could not start voice recording.');recordingStreamRef.current?.getTracks().forEach(track=>track.stop());recordingStreamRef.current=null}
+ }
+ function stopVoiceNote(){
+  const recorder=recorderRef.current
+  if(recorder&&recorder.state!=='inactive')recorder.stop()
+  setRecording(false)
+ }
+ function handleDraftChange(value){
+  setDraft(value)
+  if(!person&&!group)return
+  if(typingTimerRef.current)window.clearTimeout(typingTimerRef.current)
+  const target=person?{peer_username:person.username}:{group_id:group.id}
+  post('/community/chat/typing',{...target,is_typing:true}).catch(()=>{})
+  typingTimerRef.current=window.setTimeout(()=>post('/community/chat/typing',{...target,is_typing:false}).catch(()=>{}),1800)
  }
  async function askAI(){if(!group||!draft.trim()){setError('Write a question for the AI specialists first.');return}setLoading(true);setError('');try{const r=await post('/community/chat/groups/ai-reply',{group_id:group.id,question:draft.trim()});if(r?.ok===false)throw new Error(r.error||'AI specialists unavailable.');setMessages(v=>[...v,...(r.messages||[])]);setDraft('')}catch(e){setError(e.message)}finally{setLoading(false)}}
  async function manage(action,username=''){const r=await post('/community/chat/groups/manage',{group_id:group.id,action,username});if(r?.ok===false){setError(r.error||'Group update failed.');return}if(action==='leave'||action==='archive'){setGroup(null);setMessages([]);refreshGroups()}else{const m=await post('/community/chat/groups/members',{group_id:group.id});setGroupMembers(m.members||[])}}
@@ -120,7 +178,8 @@ export default function CommunityChatHub({onBack}) {
       {messages.map(m=><div key={m.id} style={{alignSelf:m.is_mine?'flex-end':'flex-start',maxWidth:'min(82%,560px)',background:m.is_mine?'#1d4ed8':m.is_ai?'#183b45':'#14263a',border:'1px solid #29415f',borderRadius:13,padding:'9px 11px',overflowWrap:'anywhere'}}>
        <b style={{display:'block',fontSize:9,color:m.is_ai?'#7dd3fc':'#b8d0e7',marginBottom:4}}>{m.speaker||(m.is_mine?'You':person?.display_name||'Member')}</b>
        {m.reply_to&&<div style={{borderLeft:'2px solid #7dd3fc',paddingLeft:7,marginBottom:5,fontSize:10}}>{m.reply_to.speaker}: {m.reply_to.text}</div>}
-       <div style={{fontSize:12,lineHeight:1.5,whiteSpace:'pre-wrap'}}>{m.text}</div>
+       {m.text&&<div style={{fontSize:12,lineHeight:1.5,whiteSpace:'pre-wrap'}}>{m.text}</div>}
+       {m.media_url&&m.media_type==='audio'&&<audio src={m.media_url} controls preload="none" style={{display:'block',width:'min(100%,280px)',marginTop:7}}/>}
        {m.media_url&&m.media_type==='image'&&<img src={m.media_url} alt="Shared image" style={{display:'block',maxWidth:'100%',maxHeight:260,objectFit:'contain',borderRadius:8,marginTop:7}}/>}
        {m.media_url&&m.media_type==='video'&&<video src={m.media_url} controls playsInline style={{display:'block',maxWidth:'100%',maxHeight:260,borderRadius:8,marginTop:7}}/>}
        <div style={{display:'flex',justifyContent:'flex-end',gap:8,marginTop:5}}><small style={{fontSize:8,color:'#9bb3ca'}}>{m.created_ts?new Date(m.created_ts*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):''}</small>{group&&<button onClick={()=>setReplyTo(m)} style={tiny}>Reply</button>}{!m.is_mine&&<button onClick={()=>report('message',person?.username||'',m.id)} style={tiny}>Report</button>}</div>
@@ -129,7 +188,8 @@ export default function CommunityChatHub({onBack}) {
      </div>
      <div style={{padding:9,borderTop:'1px solid #26394e',background:'#0b1929'}}>
       {replyTo&&<div style={{fontSize:10,color:'#9fc4e8',marginBottom:5}}>Replying to {replyTo.speaker||'member'} <button onClick={()=>setReplyTo(null)} style={btn}>Cancel</button></div>}
-      <div style={{display:'flex',gap:6,alignItems:'center'}}><label style={{...btn,padding:'9px 10px',cursor:'pointer'}} title="Attach a photo or video">＋<input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" onChange={uploadAttachment} disabled={loading} style={{display:'none'}}/></label><input value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}}} placeholder={group?'Message this group…':'Write a private message…'} style={{...field,flex:1,minWidth:0}}/>{group&&<button onClick={askAI} disabled={loading||!draft.trim()} style={{...btn,background:'#174b62'}}>Ask AI</button>}<button onClick={send} disabled={loading||!draft.trim()} style={{...btn,background:'#145c58'}}>Send</button></div>
+      {typingPeers.length>0&&<div style={{fontSize:10,color:'#7dd3fc',padding:'2px 4px 6px'}}>{typingPeers.join(', ')} {typingPeers.length===1&&person?'is typing…':'are typing…'}</div>}
+      <div style={{display:'flex',gap:6,alignItems:'center'}}><button type="button" onClick={recording?stopVoiceNote:startVoiceNote} disabled={loading} style={{...btn,background:recording?'#7f1d1d':'#142b43',color:recording?'#fee2e2':'#dbeafe'}}>{recording?'■ Stop':'🎙 Voice'}</button><label style={{...btn,padding:'9px 10px',cursor:'pointer'}} title="Attach a photo or video">＋<input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" onChange={uploadAttachment} disabled={loading} style={{display:'none'}}/></label><input value={draft} onChange={e=>handleDraftChange(e.target.value)} onBlur={()=>{if(typingTimerRef.current)window.clearTimeout(typingTimerRef.current);if(person)post('/community/chat/typing',{peer_username:person.username,is_typing:false}).catch(()=>{});if(group)post('/community/chat/typing',{group_id:group.id,is_typing:false}).catch(()=>{})}} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}}} placeholder={group?'Message this group…':'Write a private message…'} style={{...field,flex:1,minWidth:0}}/>{group&&<button onClick={askAI} disabled={loading||!draft.trim()} style={{...btn,background:'#174b62'}}>Ask AI</button>}<button onClick={send} disabled={loading||!draft.trim()} style={{...btn,background:'#145c58'}}>Send</button></div>
       {group&&group.role==='owner'&&<div style={{textAlign:'right',marginTop:6}}><button onClick={()=>manage('archive')} style={{...btn,color:'#fca5a5'}}>Archive group</button></div>}
       {group&&group.role!=='owner'&&<div style={{textAlign:'right',marginTop:6}}><button onClick={()=>manage('leave')} style={btn}>Leave group</button></div>}
      </div>
