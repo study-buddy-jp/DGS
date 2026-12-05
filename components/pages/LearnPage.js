@@ -35,6 +35,7 @@ export default function LearnPage() {
   const { user, navigate } = useApp()
   const storageKey = user?.email ? `${STORAGE_KEY}:${user.email.toLowerCase()}` : STORAGE_KEY
   const [messages, setMessages] = useState([])
+  const [loadedStorageKey, setLoadedStorageKey] = useState(null)
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
@@ -49,14 +50,15 @@ export default function LearnPage() {
     } catch {
       setMessages(welcomeMessages())
     }
+    setLoadedStorageKey(storageKey)
   }, [storageKey])
 
   useEffect(() => {
-    if (messages.length) {
+    if (loadedStorageKey === storageKey && messages.length) {
       try { localStorage.setItem(storageKey, JSON.stringify(messages.slice(-100))) } catch {}
       bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
     }
-  }, [messages, storageKey])
+  }, [messages, storageKey, loadedStorageKey])
 
   async function sendMessage(value = draft) {
     const message = String(value || '').trim()
