@@ -61,6 +61,7 @@ export default function CommunityChatHub({onBack}) {
 
  useEffect(()=>{let active=true;(async()=>{try{const b=await post('/community/chat/bootstrap',{});if(b?.ok===false)throw new Error(b.error||'Could not prepare community profile.');await Promise.all([refreshPeople(),refreshGroups(),refreshNotifications()])}catch(e){if(active)setError(e.message)}})();return()=>{active=false}},[refreshPeople,refreshGroups,refreshNotifications])
  useEffect(()=>{if(tab!=='people')return;const id=window.setTimeout(()=>refreshPeople(query).catch(()=>{}),250);return()=>window.clearTimeout(id)},[query,tab,refreshPeople])
+ useEffect(()=>{const node=composerRef.current;if(node){node.style.height='auto';node.style.height=Math.min(node.scrollHeight,120)+'px'}},[draft])
  useEffect(()=>{const id=window.setInterval(()=>refreshNotifications().catch(()=>{}),20000);return()=>window.clearInterval(id)},[refreshNotifications])
  useEffect(()=>{if(!person&&!group)return;const id=window.setInterval(async()=>{try{
   const [m,t]=await Promise.all([
