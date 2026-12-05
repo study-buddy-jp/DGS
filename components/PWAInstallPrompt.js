@@ -42,6 +42,13 @@ export default function PWAInstallPrompt() {
     }
   }, [])
 
+  useEffect(() => {
+    if (!['chats', 'learn', 'my_learning'].includes(page)) return
+    const openInstall = () => { install() }
+    window.addEventListener('dgs-install-app', openInstall)
+    return () => window.removeEventListener('dgs-install-app', openInstall)
+  }, [page, installPrompt, platform])
+
   if (installed || ['chats', 'learn', 'my_learning'].includes(page) || (platform === 'other' && !installPrompt)) return null
 
   async function install() {
@@ -60,13 +67,6 @@ export default function PWAInstallPrompt() {
     }
     setShowHelp(value => !value)
   }
-
-  useEffect(() => {
-    if (!['chats', 'learn', 'my_learning'].includes(page)) return
-    const openInstall = () => { install() }
-    window.addEventListener('dgs-install-app', openInstall)
-    return () => window.removeEventListener('dgs-install-app', openInstall)
-  }, [page, installPrompt, platform])
 
   const isAndroid = platform === 'android'
   const helpTitle = isAndroid ? 'Install DGS on Android' : 'Add DGS to your Home Screen'
