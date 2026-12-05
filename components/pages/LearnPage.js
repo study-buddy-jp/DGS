@@ -37,15 +37,6 @@ const TOOLKIT_NOTE = 'These are specialist capabilities the AI team can advise o
 
 const msgAction = { border: '1px solid #36506e', borderRadius: 7, background: '#10233a', color: '#b8cbe0', padding: '3px 6px', fontSize: 11, cursor: 'pointer' }
 
-function welcomeMessages() {
-  return [
-    { id: 'welcome-1', speaker: 'Community Host', text: 'Welcome to the Tech Community! Pull up a seat. You are the only human member here; the rest of us are AI technology personalities. We can debate, joke, challenge ideas and build things together.', time: Date.now() },
-    { id: 'welcome-2', speaker: 'HTML', text: 'Before anyone starts showing off, remember: every web page needs structure. You are welcome.', time: Date.now() + 1 },
-    { id: 'welcome-3', speaker: 'CSS', text: 'Structure is lovely, HTML. But have you looked at an unstyled page lately? Let us not pretend appearance is optional.', time: Date.now() + 2 },
-    { id: 'welcome-4', speaker: 'JavaScript', text: 'You can both keep talking. I will be over here making the page interactive. 😎', time: Date.now() + 3 },
-  ]
-}
-
 export default function LearnPage() {
   const { user, navigate } = useApp()
   const storageKey = user?.email ? `${STORAGE_KEY}:${user.email.toLowerCase()}` : STORAGE_KEY
@@ -96,7 +87,7 @@ export default function LearnPage() {
           return
         }
       } catch {}
-      if (active) setMessages(localMessages.length ? localMessages : welcomeMessages())
+      if (active) setMessages(localMessages)
     }
     loadConversation()
     return () => { active = false }
@@ -150,7 +141,7 @@ export default function LearnPage() {
 
   async function clearChat() {
     if (typeof window !== 'undefined' && !window.confirm('Clear this account’s Tech Community conversation on all devices?')) return
-    const fresh = welcomeMessages()
+    const fresh = []
     setMessages(fresh)
     setError('')
     setSuggestedToolkits([])
@@ -233,6 +224,16 @@ export default function LearnPage() {
 
       {showSearch && <div style={{ width: '100%', maxWidth: 850, margin: '0 auto', padding: '9px 14px', background: '#0d1a2b' }}><input autoFocus value={search} onChange={event => setSearch(event.target.value)} placeholder="Search messages…" style={{ width: '100%', background: '#102033', color: '#fff', border: '1px solid #34516f', borderRadius: 10, padding: 10 }} /><div style={{ color: '#8da4be', fontSize: 10, marginTop: 4 }}>{visibleMessages.length} matching messages</div></div>}
       <section aria-live="polite" style={{ width: '100%', maxWidth: 850, margin: '0 auto', padding: '16px 14px 18px', flex: 1, minHeight: 0, overflowY: 'auto' }}>
+        {messages.length === 0 && <div style={{ minHeight: '100%', display: 'grid', placeItems: 'center', padding: '28px 12px' }}>
+          <div style={{ maxWidth: 430, textAlign: 'center', border: '1px solid #285044', background: 'linear-gradient(145deg,#102b25,#102033)', borderRadius: 22, padding: '25px 20px' }}>
+            <div style={{ display: 'flex', justifyContent: 'center', gap: 7, fontSize: 25, marginBottom: 13 }}>🌐 ⚡ 🐍 🎨</div>
+            <div style={{ fontSize: 19, fontWeight: 900, color: '#effff7' }}>Your tech group is ready</div>
+            <p style={{ color: '#a6c4b5', fontSize: 12, lineHeight: 1.7, margin: '9px 0 16px' }}>Send the first message. Relevant AI specialists will join in, discuss ideas and help. Nobody posts messages until you start the conversation.</p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 7 }}>
+              {MEMBERS.slice(0, 8).map(member => <span key={member.id} title={member.role} style={{ background: '#18352e', border: '1px solid #285044', borderRadius: 999, padding: '6px 9px', color: member.color, fontSize: 10 }}>{member.emoji} {member.id}</span>)}
+            </div>
+          </div>
+        </div>}
         {visibleMessages.map(message => {
           const member = memberFor(message.speaker)
           const isYou = message.speaker === 'You'
