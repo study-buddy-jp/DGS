@@ -58,6 +58,8 @@ self.addEventListener('push', event => {
 self.addEventListener('notificationclick', event => {
   event.notification.close()
   const target = new URL(event.notification.data?.url || '/', self.location.origin)
+  target.searchParams.set('page', 'chats')
+  target.searchParams.set('dgsCommunity', '1')
   if (event.notification.data?.call_id) target.searchParams.set('dgsCall', event.notification.data.call_id)
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
