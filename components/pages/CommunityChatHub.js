@@ -59,6 +59,22 @@ export default function CommunityChatHub({onBack}) {
  async function join(g){try{const r=await post('/community/chat/groups/join',{group_id:g.id});if(r?.ok===false)throw new Error(r.error||'Could not join group.');await refreshGroups();await openGroup({...g,is_member:true,role:'member'})}catch(e){setError(e.message)}}
  async function inviteResponse(invite,decision){try{const r=await post('/community/chat/groups/invite/respond',{invite_id:invite.id,decision});if(r?.ok===false)throw new Error(r.error||'Could not update invitation.');await refreshGroups();if(decision==='accept')await openGroup({id:invite.group_id,name:invite.group_name,role:'member'})}catch(e){setError(e.message)}}
  async function invite(){if(!group||!inviteName.trim())return;const r=await post('/community/chat/groups/invite',{group_id:group.id,username:inviteName.trim()});if(r?.ok===false)setError(r.error||'Invitation failed.');else{setNotice('Invitation sent.');setInviteName('')}}
+ async function uploadAttachment(event){
+  const file=event.target.files&&event.target.files[0];event.target.value='';if(!file)return
+  if(!['image/jpeg','image/png','image/webp','video/mp4','video/webm','video/quicktime'].includes(file.type)){setError('Choose a JPG, PNG, WEBP photo or MP4, WEBM, MOV video.');return}
+  setLoading(true);setError('')
+  try{
+   const encoded=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||'').split(',')[1]||'');reader.onerror=()=>reject(new Error('Could not read this file.'));reader.readAsDataURL(file)})
+   const uploaded=await post('/community/media/upload',{file_b64:encoded,mime_type:file.type})
+   if(uploaded?.ok===false)throw new Error(uploaded.error||'Upload failed.')
+   const payload={text:draft.trim()||('Shared a '+uploaded.media_type),media_url:uploaded.url,media_type:uploaded.media_type}
+   const sent=person?await post('/community/messages/send',{peer_username:person.username,...payload}):await post('/community/chat/groups/send',{group_id:group.id,...payload})
+   if(sent?.ok===false)throw new Error(sent.error||'Attachment could not be sent.')
+   setDraft('')
+   if(group){const refreshed=await post('/community/chat/groups/messages',{group_id:group.id});setMessages(refreshed.messages||[])}
+   else{const refreshed=await post('/community/messages/list',{peer_username:person.username});setMessages(refreshed.messages||[])}
+  }catch(e){setError(e.message||'Attachment upload failed.')}finally{setLoading(false)}
+ }
  async function askAI(){if(!group||!draft.trim()){setError('Write a question for the AI specialists first.');return}setLoading(true);setError('');try{const r=await post('/community/chat/groups/ai-reply',{group_id:group.id,question:draft.trim()});if(r?.ok===false)throw new Error(r.error||'AI specialists unavailable.');setMessages(v=>[...v,...(r.messages||[])]);setDraft('')}catch(e){setError(e.message)}finally{setLoading(false)}}
  async function manage(action,username=''){const r=await post('/community/chat/groups/manage',{group_id:group.id,action,username});if(r?.ok===false){setError(r.error||'Group update failed.');return}if(action==='leave'||action==='archive'){setGroup(null);setMessages([]);refreshGroups()}else{const m=await post('/community/chat/groups/members',{group_id:group.id});setGroupMembers(m.members||[])}}
  async function report(type,username='',messageId=''){const reason=window.prompt('Briefly describe the concern for DGS moderators:');if(!reason?.trim())return;const r=await post('/community/chat/report',{report_type:type,username,group_id:group?.id||'',message_id:messageId,reason:reason.trim()});if(r?.ok===false)setError(r.error||'Report failed.');else setNotice('Report sent to DGS moderators.')}
@@ -105,13 +121,15 @@ export default function CommunityChatHub({onBack}) {
        <b style={{display:'block',fontSize:9,color:m.is_ai?'#7dd3fc':'#b8d0e7',marginBottom:4}}>{m.speaker||(m.is_mine?'You':person?.display_name||'Member')}</b>
        {m.reply_to&&<div style={{borderLeft:'2px solid #7dd3fc',paddingLeft:7,marginBottom:5,fontSize:10}}>{m.reply_to.speaker}: {m.reply_to.text}</div>}
        <div style={{fontSize:12,lineHeight:1.5,whiteSpace:'pre-wrap'}}>{m.text}</div>
+       {m.media_url&&m.media_type==='image'&&<img src={m.media_url} alt="Shared image" style={{display:'block',maxWidth:'100%',maxHeight:260,objectFit:'contain',borderRadius:8,marginTop:7}}/>}
+       {m.media_url&&m.media_type==='video'&&<video src={m.media_url} controls playsInline style={{display:'block',maxWidth:'100%',maxHeight:260,borderRadius:8,marginTop:7}}/>}
        <div style={{display:'flex',justifyContent:'flex-end',gap:8,marginTop:5}}><small style={{fontSize:8,color:'#9bb3ca'}}>{m.created_ts?new Date(m.created_ts*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):''}</small>{group&&<button onClick={()=>setReplyTo(m)} style={tiny}>Reply</button>}{!m.is_mine&&<button onClick={()=>report('message',person?.username||'',m.id)} style={tiny}>Report</button>}</div>
       </div>)}
       {!messages.length&&!loading&&<div style={{margin:'auto',textAlign:'center',color:'#8298b1',fontSize:12}}>Start the conversation. Keep it respectful and helpful.</div>}
      </div>
      <div style={{padding:9,borderTop:'1px solid #26394e',background:'#0b1929'}}>
       {replyTo&&<div style={{fontSize:10,color:'#9fc4e8',marginBottom:5}}>Replying to {replyTo.speaker||'member'} <button onClick={()=>setReplyTo(null)} style={btn}>Cancel</button></div>}
-      <div style={{display:'flex',gap:6}}><input value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}}} placeholder={group?'Message this group…':'Write a private message…'} style={{...field,flex:1}}/>{group&&<button onClick={askAI} disabled={loading||!draft.trim()} style={{...btn,background:'#174b62'}}>Ask AI</button>}<button onClick={send} disabled={loading||!draft.trim()} style={{...btn,background:'#145c58'}}>Send</button></div>
+      <div style={{display:'flex',gap:6,alignItems:'center'}}><label style={{...btn,padding:'9px 10px',cursor:'pointer'}} title="Attach a photo or video">＋<input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" onChange={uploadAttachment} disabled={loading} style={{display:'none'}}/></label><input value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}}} placeholder={group?'Message this group…':'Write a private message…'} style={{...field,flex:1,minWidth:0}}/>{group&&<button onClick={askAI} disabled={loading||!draft.trim()} style={{...btn,background:'#174b62'}}>Ask AI</button>}<button onClick={send} disabled={loading||!draft.trim()} style={{...btn,background:'#145c58'}}>Send</button></div>
       {group&&group.role==='owner'&&<div style={{textAlign:'right',marginTop:6}}><button onClick={()=>manage('archive')} style={{...btn,color:'#fca5a5'}}>Archive group</button></div>}
       {group&&group.role!=='owner'&&<div style={{textAlign:'right',marginTop:6}}><button onClick={()=>manage('leave')} style={btn}>Leave group</button></div>}
      </div>
