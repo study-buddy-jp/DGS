@@ -75,7 +75,7 @@ export default function HomePage() {
               <button onClick={() => navigate(user ? 'tools' : 'signup')} style={{ background: 'linear-gradient(135deg,#3b82f6,#2563eb)', color: '#fff', border: 0, borderRadius: 13, padding: '14px 19px', fontWeight: 850, fontSize: 13, cursor: 'pointer', boxShadow: '0 9px 26px #2563eb55' }}>
                 {user ? 'Explore DGS tools' : 'Get started'} <span aria-hidden>→</span>
               </button>
-              <button onClick={() => navigate('learn')} style={{ background: '#ffffff0d', color: '#e2e8f0', border: '1px solid #64748b66', borderRadius: 13, padding: '14px 19px', fontWeight: 750, fontSize: 13, cursor: 'pointer' }}>
+              <button onClick={() => navigate('business_hub')} style={{ background: '#ffffff0d', color: '#e2e8f0', border: '1px solid #64748b66', borderRadius: 13, padding: '14px 19px', fontWeight: 750, fontSize: 13, cursor: 'pointer' }}>
                 Explore Business Hub
               </button>
             </div>
