@@ -1,5 +1,5 @@
 'use client'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { post } from '../../lib/api'
 const panel={background:'#0d1b2b',border:'1px solid #26394e',borderRadius:14}
 const field={width:'100%',boxSizing:'border-box',border:'1px solid #344b63',borderRadius:10,padding:'10px 12px',background:'#10243a',color:'#e5edf8',fontSize:13}
@@ -27,12 +27,12 @@ export default function CommunityChatHub({onBack}) {
   setGroups(r.groups||[]);setDiscover(r.discover||[]);setInvites(r.invites||[])
  },[])
  const openPerson=useCallback(async(p)=>{
-  setPerson(p);setGroup(null);setReplyTo(null);setError('');setLoading(true)
+  setPerson(p);setGroup(null);setReplyTo(null);setTypingPeers([]);setError('');setLoading(true)
   try{const r=await post('/community/messages/list',{peer_username:p.username});if(r?.ok===false)throw new Error(r.error||'Could not load conversation.');setMessages(r.messages||[])}
   catch(e){setMessages([]);setError(e.message)}finally{setLoading(false)}
  },[])
  const openGroup=useCallback(async(g)=>{
-  setGroup(g);setPerson(null);setReplyTo(null);setError('');setLoading(true)
+  setGroup(g);setPerson(null);setReplyTo(null);setTypingPeers([]);setError('');setLoading(true)
   try{
    const [m,p]=await Promise.all([post('/community/chat/groups/messages',{group_id:g.id}),post('/community/chat/groups/members',{group_id:g.id})])
    if(m?.ok===false)throw new Error(m.error||'Could not load group messages.')
@@ -75,7 +75,7 @@ export default function CommunityChatHub({onBack}) {
  async function invite(){if(!group||!inviteName.trim())return;const r=await post('/community/chat/groups/invite',{group_id:group.id,username:inviteName.trim()});if(r?.ok===false)setError(r.error||'Invitation failed.');else{setNotice('Invitation sent.');setInviteName('')}}
  async function uploadAttachment(event){
   const file=event.target.files&&event.target.files[0];event.target.value='';if(!file)return
-  if(!['image/jpeg','image/png','image/webp','video/mp4','video/webm','video/quicktime'].includes(file.type)){setError('Choose a JPG, PNG, WEBP photo or MP4, WEBM, MOV video.');return}
+  if(!['image/jpeg','image/png','image/webp','video/mp4','video/webm','video/quicktime'].includes(file.type)){setError('Choose a supported photo or video file.');return}
   setLoading(true);setError('')
   try{
    const encoded=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||'').split(',')[1]||'');reader.onerror=()=>reject(new Error('Could not read this file.'));reader.readAsDataURL(file)})
