@@ -182,6 +182,7 @@ export default function LearnPage() {
               <div style={{ fontSize: 16, fontWeight: 850, color: '#f8fafc' }}>DGS Tech Community</div>
               <div style={{ fontSize: 11, color: '#7dd3fc', marginTop: 3 }}>24 AI specialists · Group conversation</div>
             </div>
+            <button type="button" onClick={() => window.dispatchEvent(new Event('dgs-install-app'))} aria-label="Install DGS app" title="Install DGS" style={{ border: '1px solid #2f806e', background: '#128c7e', color: '#fff', borderRadius: 10, padding: '8px 12px', fontSize: 11, fontWeight: 850, cursor: 'pointer' }}>Install</button>
             <button type="button" onClick={() => { setShowSearch(value => !value); setSearch('') }} aria-label="Search messages" style={{ border: '1px solid #285044', background: '#102b25', color: '#cfe4ff', borderRadius: 12, padding: '9px 11px', fontSize: 15, cursor: 'pointer' }}>⌕</button>
             <button type="button" onClick={() => setShowMembers(value => !value)} aria-label="Show community members" style={{ border: '1px solid #29415f', background: '#10233a', color: '#cfe4ff', borderRadius: 12, padding: '9px 11px', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>👥 {MEMBERS.length}</button>
             <button type="button" onClick={() => setShowToolbox(value => !value)} aria-label="Show technology toolkits" style={{ border: '1px solid #29415f', background: '#10233a', color: '#cfe4ff', borderRadius: 12, padding: '9px 11px', fontSize: 12, cursor: 'pointer' }}>🧰</button>
@@ -269,8 +270,7 @@ export default function LearnPage() {
           <textarea ref={inputRef} value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); sendMessage() } }} rows={1} maxLength={2000} placeholder="Say something to the tech team…" aria-label="Message the tech community" style={{ flex: 1, minWidth: 0, resize: 'none', maxHeight: 120, border: 0, outline: 0, background: 'transparent', color: '#f8fafc', padding: '10px 8px', font: 'inherit', fontSize: 13, lineHeight: 1.5 }} />
           <button type="submit" disabled={sending || !draft.trim()} aria-label="Send message" style={{ width: 43, height: 43, flex: '0 0 43px', border: 0, borderRadius: 13, background: sending || !draft.trim() ? '#334b43' : '#128c7e', color: '#fff', fontSize: 18, cursor: sending || !draft.trim() ? 'not-allowed' : 'pointer' }}>➤</button>
         </form>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '8px 3px 0' }}>
-          <span style={{ fontSize: 10, color: '#64748b' }}>Enter to send · Shift + Enter for a new line</span>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 10, padding: '8px 3px 0' }}>
           <button type="button" onClick={clearChat} style={{ border: 0, background: 'transparent', color: '#7f9ab8', fontSize: 10, cursor: 'pointer' }}>Reset conversation</button>
         </div>
       </section>
