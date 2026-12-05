@@ -10,14 +10,17 @@ export default function CommunityChatHub({onBack}) {
  const [tab,setTab]=useState('people'),[query,setQuery]=useState(''),[members,setMembers]=useState([]),[inbox,setInbox]=useState([])
  const [groups,setGroups]=useState([]),[discover,setDiscover]=useState([]),[invites,setInvites]=useState([])
  const [person,setPerson]=useState(null),[group,setGroup]=useState(null),[messages,setMessages]=useState([]),[groupMembers,setGroupMembers]=useState([])
- const [draft,setDraft]=useState(''),[loading,setLoading]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
+ const [draft,setDraft]=useState(''),[loading,setLoading]=useState(false),[sending,setSending]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
  const [createOpen,setCreateOpen]=useState(false),[groupName,setGroupName]=useState(''),[description,setDescription]=useState(''),[visibility,setVisibility]=useState('private')
  const [inviteName,setInviteName]=useState(''),[showMembers,setShowMembers]=useState(false),[replyTo,setReplyTo]=useState(null)
  const [typingPeers,setTypingPeers]=useState([]),[recording,setRecording]=useState(false),[swipingMessageId,setSwipingMessageId]=useState(null),[swipeOffset,setSwipeOffset]=useState(0)
  const swipeRef=useRef(null),composerRef=useRef(null)
  const [notifications,setNotifications]=useState([]),[unreadCount,setUnreadCount]=useState(0),[notificationsOpen,setNotificationsOpen]=useState(false),[notificationOffset,setNotificationOffset]=useState(0),[notificationsHasMore,setNotificationsHasMore]=useState(false),[notificationLoadingMore,setNotificationLoadingMore]=useState(false)
  const [reportTarget,setReportTarget]=useState(null),[reportReason,setReportReason]=useState(''),[reporting,setReporting]=useState(false)
+ const [activeCall,setActiveCall]=useState(null),[callPhase,setCallPhase]=useState('idle'),[callError,setCallError]=useState(''),[pushEnabled,setPushEnabled]=useState(false),[callMuted,setCallMuted]=useState(false),[callCameraEnabled,setCallCameraEnabled]=useState(false)
+ const [groupCall,setGroupCall]=useState(null),[groupCallPhase,setGroupCallPhase]=useState('idle'),[groupCallError,setGroupCallError]=useState(''),[groupMuted,setGroupMuted]=useState(false),[groupCameraEnabled,setGroupCameraEnabled]=useState(false)
  const recorderRef=useRef(null),recordingStreamRef=useRef(null),recordedChunksRef=useRef([]),typingTimerRef=useRef(null),recordingTargetRef=useRef(null),notificationLoadingMoreRef=useRef(false)
+ const livekitRoomRef=useRef(null),callSetupRef=useRef(''),localVideoRef=useRef(null),remoteVideoRef=useRef(null),groupRoomRef=useRef(null),groupRemoteMediaRef=useRef(null),ignoredGroupCallRef=useRef('')
 
  const refreshPeople=useCallback(async(q='')=>{
   const [d,i]=await Promise.all([post('/community/chat/directory',{query:q}),post('/community/inbox',{})])
@@ -69,21 +72,37 @@ export default function CommunityChatHub({onBack}) {
    person?post('/community/chat/typing',{peer_username:person.username}):post('/community/chat/typing',{group_id:group.id})
   ])
   if(m?.ok!==false)setMessages(m.messages||[])
-  if(t?.ok!==false)setTypingPeers(person?(t.typing?['Someone']:[]):(t.typing||[]))
+  if(t?.ok!==false)setTypingPeers(person?(t.typing?[person.display_name||person.username]:[]):(t.typing||[]))
  }catch{}},2200);return()=>window.clearInterval(id)},[person,group])
- useEffect(()=>()=>{if(typingTimerRef.current)window.clearTimeout(typingTimerRef.current);if(recorderRef.current&&recorderRef.current.state!=='inactive'){recorderRef.current.onstop=null;recorderRef.current.stop()}recordingStreamRef.current?.getTracks().forEach(track=>track.stop());recordingTargetRef.current=null},[])
+ useEffect(()=>()=>{if(typingTimerRef.current)window.clearTimeout(typingTimerRef.current);if(recorderRef.current&&recorderRef.current.state!=='inactive'){recorderRef.current.onstop=null;recorderRef.current.stop()}recordingStreamRef.current?.getTracks().forEach(track=>track.stop());recordingTargetRef.current=null;livekitRoomRef.current?.disconnect();groupRoomRef.current?.disconnect()},[])
 
  async function send(){
-  const text=draft.trim();if(!text||loading)return;setLoading(true);setError('')
+  const text=draft.trim()
+  if(!text||sending||(!person&&!group))return
+  const target=person?{type:'person',username:person.username}:{type:'group',id:group.id}
+  setSending(true);setError('')
   if(typingTimerRef.current)window.clearTimeout(typingTimerRef.current)
   if(person)post('/community/chat/typing',{peer_username:person.username,is_typing:false}).catch(()=>{})
   if(group)post('/community/chat/typing',{group_id:group.id,is_typing:false}).catch(()=>{})
   setTypingPeers([])
   try{
-   if(person){const r=await post('/community/messages/send',{peer_username:person.username,text});if(r?.ok===false)throw new Error(r.error||'Message could not be sent.');setMessages(v=>[...v,{id:'local-'+Date.now(),text,created_ts:Math.floor(Date.now()/1000),is_mine:true}])}
-   else if(group){const r=await post('/community/chat/groups/send',{group_id:group.id,text,reply_to:replyTo?{id:replyTo.id,speaker:replyTo.speaker,text:replyTo.text}:null});if(r?.ok===false)throw new Error(r.error||'Message could not be sent.');const m=await post('/community/chat/groups/messages',{group_id:group.id});setMessages(m.messages||[])}
-   setDraft('');setReplyTo(null);refreshPeople()
-  }catch(e){setError(e.message)}finally{setLoading(false)}
+   if(target.type==='person'){
+    const sent=await post('/community/messages/send',{peer_username:target.username,text})
+    if(sent?.ok===false)throw new Error(sent.error||'Message could not be sent.')
+    const refreshed=await post('/community/messages/list',{peer_username:target.username})
+    if(refreshed?.ok===false)throw new Error(refreshed.error||'Message sent, but the conversation could not refresh.')
+    if(person?.username===target.username)setMessages(refreshed.messages||[])
+   }else{
+    const sent=await post('/community/chat/groups/send',{group_id:target.id,text,reply_to:replyTo?{id:replyTo.id,speaker:replyTo.speaker,text:replyTo.text}:null})
+    if(sent?.ok===false)throw new Error(sent.error||'Message could not be sent.')
+    const refreshed=await post('/community/chat/groups/messages',{group_id:target.id})
+    if(refreshed?.ok===false)throw new Error(refreshed.error||'Message sent, but the group could not refresh.')
+    if(group?.id===target.id)setMessages(refreshed.messages||[])
+   }
+   setDraft('');setReplyTo(null)
+   refreshPeople().catch(()=>{})
+  }catch(e){setError(e.message||'Message could not be sent.')}
+  finally{setSending(false)}
  }
  async function createGroup(e){
   e.preventDefault();setLoading(true);setError('')
@@ -197,11 +216,95 @@ export default function CommunityChatHub({onBack}) {
  useEffect(()=>{if(!notificationsOpen&&!reportTarget&&!createOpen)return;const onKeyDown=event=>{if(event.key!=='Escape')return;if(reportTarget)setReportTarget(null);else if(createOpen)setCreateOpen(false);else setNotificationsOpen(false)};window.addEventListener('keydown',onKeyDown);return()=>window.removeEventListener('keydown',onKeyDown)},[notificationsOpen,reportTarget,createOpen])
  async function block(p){if(!window.confirm('Block @'+p.username+'? Neither of you will be able to message the other.'))return;const r=await post('/community/chat/block',{username:p.username});if(r?.ok===false)setError(r.error||'Could not block member.');else{setNotice('Member blocked.');setPerson(null);setMessages([]);refreshPeople()}}
 
+ async function cleanupCall(){livekitRoomRef.current?.disconnect();livekitRoomRef.current=null;setActiveCall(null);setCallPhase('idle');setCallError('');setCallMuted(false);setCallCameraEnabled(false);callSetupRef.current=''}
+ async function connectGroupRoom(call,targetGroup){
+  if(!call?.call_id||groupRoomRef.current)return
+  setGroupCallError('');setGroupCallPhase('connecting')
+  try{
+   const access=await post('/community/group-calls/join',{group_id:targetGroup.id,call_id:call.call_id})
+   if(access?.ok===false)throw new Error(access.error||'Could not join the group call.')
+   const {Room,RoomEvent}=await import('livekit-client')
+   const room=new Room({adaptiveStream:true,dynacast:true})
+   groupRoomRef.current=room
+   room.on(RoomEvent.TrackSubscribed,track=>{const element=track.attach();element.autoplay=true;element.playsInline=true;element.style.maxWidth='100%';element.style.maxHeight='230px';element.style.borderRadius='12px';element.style.margin='4px';groupRemoteMediaRef.current?.appendChild(element)})
+   room.on(RoomEvent.TrackUnsubscribed,track=>track.detach().forEach(element=>element.remove()))
+   await room.connect(access.url,access.token)
+   await room.localParticipant.setMicrophoneEnabled(true)
+   if(call.call_type==='video'){await room.localParticipant.setCameraEnabled(true);setGroupCameraEnabled(true)}
+   setGroupMuted(false);setGroupCall({...call,group:targetGroup});setGroupCallPhase('connected')
+  }catch(e){groupRoomRef.current?.disconnect();groupRoomRef.current=null;setGroupCallError(e.message||'Could not connect to the group call.');setGroupCallPhase('incoming')}
+ }
+ async function startGroupCall(callType){
+  if(!group)return
+  const result=await post('/community/group-calls/start',{group_id:group.id,call_type:callType})
+  if(result?.ok===false){setGroupCallError(result.error||'Could not start the group call.');return}
+  setGroupCall({...result.call,group});await connectGroupRoom(result.call,group)
+ }
+ async function joinGroupCall(){const target=groupCall?.group||group;if(groupCall&&target)await connectGroupRoom(groupCall,target)}
+ async function leaveGroupCall(){
+  const room=groupRoomRef.current;groupRoomRef.current=null
+  try{room?.disconnect()}catch{}
+  const target=groupCall?.group||group
+  if(groupCall?.call_id&&target?.id)await post('/community/group-calls/end',{group_id:target.id,call_id:groupCall.call_id}).catch(()=>{})
+  setGroupCall(null);setGroupCallPhase('idle');setGroupCallError('');setGroupMuted(false);setGroupCameraEnabled(false)
+ }
+ async function ignoreGroupCall(){ignoredGroupCallRef.current=groupCall?.call_id||'';setGroupCall(null);setGroupCallPhase('idle');setGroupCallError('')}
+ async function toggleGroupMic(){const room=groupRoomRef.current;if(!room)return;const next=!groupMuted;await room.localParticipant.setMicrophoneEnabled(!next);setGroupMuted(next)}
+ async function toggleGroupCamera(){const room=groupRoomRef.current;if(!room)return;const next=!groupCameraEnabled;await room.localParticipant.setCameraEnabled(next);setGroupCameraEnabled(next)}
+ // One-to-one calls use LiveKit media rooms; signalling secrets stay on the backend.
+ async function connectCall(call,isCaller){
+  if(!call?.id||callSetupRef.current===call.id)return
+  callSetupRef.current=call.id;setCallError('');setCallPhase('connecting')
+  try{
+   const meta=await post('/community/calls/token',{call_id:call.id})
+   if(meta?.ok===false)throw new Error(meta.error||'Could not prepare the call.')
+   const {Room,RoomEvent}=await import('livekit-client')
+   const room=new Room({adaptiveStream:true,dynacast:true})
+   livekitRoomRef.current=room
+   room.on(RoomEvent.TrackSubscribed,track=>{const element=track.attach();element.autoplay=true;element.playsInline=true;element.style.maxWidth='100%';element.style.maxHeight='220px';element.style.borderRadius='10px';remoteVideoRef.current?.appendChild(element)})
+   room.on(RoomEvent.TrackUnsubscribed,track=>track.detach().forEach(element=>element.remove()))
+   await room.connect(meta.url,meta.token)
+   await room.localParticipant.setMicrophoneEnabled(true);setCallMuted(false)
+   if(call.call_type==='video'){
+    await room.localParticipant.setCameraEnabled(true);setCallCameraEnabled(true)
+    for(const publication of room.localParticipant.videoTrackPublications.values()){if(publication.track){const element=publication.track.attach();element.muted=true;element.autoplay=true;element.playsInline=true;element.style.maxWidth='100%';element.style.maxHeight='220px';element.style.borderRadius='10px';localVideoRef.current?.appendChild(element)}}
+   }
+   setCallPhase('connected')
+  }catch(e){livekitRoomRef.current?.disconnect();livekitRoomRef.current=null;setCallError(e.message||'Could not connect the call.');setCallPhase('outgoing');callSetupRef.current=''}
+ }
+ async function startCall(callType){
+  if(!person)return
+  if(!navigator.mediaDevices?.getUserMedia){setCallError('Voice and video calls are not supported by this browser.');return}
+  setCallError('');setCallPhase('outgoing')
+  const result=await post('/community/calls/start',{peer_username:person.username,call_type:callType})
+  if(result?.ok===false){setCallPhase('idle');setCallError(result.error||'Could not start the call.');return}
+  setActiveCall(result.call);setCallPhase('outgoing')
+ }
+ async function answerCall(){if(!activeCall)return;const result=await post('/community/calls/respond',{call_id:activeCall.id,decision:'accept'});if(result?.ok===false){setCallError(result.error||'Could not accept this call.');return}const accepted={...activeCall,status:'accepted',is_caller:false};setActiveCall(accepted);await connectCall(accepted,false)}
+ async function toggleCallMic(){const room=livekitRoomRef.current;if(!room)return;const next=!callMuted;await room.localParticipant.setMicrophoneEnabled(!next);setCallMuted(next)}
+ async function toggleCallCamera(){const room=livekitRoomRef.current;if(!room)return;const next=!callCameraEnabled;await room.localParticipant.setCameraEnabled(next);setCallCameraEnabled(next)}
+ async function declineCall(){if(activeCall)await post('/community/calls/respond',{call_id:activeCall.id,decision:'decline'});await cleanupCall()}
+ async function hangupCall(){if(activeCall)await post('/community/calls/end',{call_id:activeCall.id});await cleanupCall()}
+ async function enablePush(){
+  try{
+   if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))throw new Error('This browser does not support background notifications.')
+   const permission=await Notification.requestPermission();if(permission!=='granted')throw new Error('Allow notifications in your browser settings to receive calls in the background.')
+   const registration=await navigator.serviceWorker.register('/sw.js')
+   const config=await post('/community/push/config',{});if(!config.public_key)throw new Error('Background notifications are not configured on the DGS server yet.')
+   const encodedKey=config.public_key.replace(/-/g,'+').replace(/_/g,'/');const key=Uint8Array.from(atob(encodedKey+'='.repeat((4-encodedKey.length%4)%4)),c=>c.charCodeAt(0))
+   const subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key})
+   const saved=await post('/community/push/subscribe',{subscription:subscription.toJSON()});if(saved?.ok===false)throw new Error(saved.error||'Could not enable notifications.')
+   setPushEnabled(true);setNotice('Background message and call alerts are enabled on this device.')
+  }catch(e){setCallError(e.message||'Could not enable notifications.')}
+ }
+ useEffect(()=>{if(!activeCall||activeCall.status!=='accepted'||callPhase!=='outgoing'||!activeCall.is_caller)return;connectCall(activeCall,true)},[activeCall?.id,activeCall?.status,callPhase])
+ useEffect(()=>{const id=window.setInterval(async()=>{try{const result=await post('/community/calls/current',{});const call=result.call;if(!call){if(activeCall&&['ended','declined','missed','cancelled'].includes(activeCall.status))cleanupCall();return}if(call.status==='ringing'&&!call.is_caller&&!activeCall){setActiveCall(call);setCallPhase('incoming')}else if(activeCall?.id===call.id&&call.status!==activeCall.status){setActiveCall(call);if(call.status==='accepted'&&call.is_caller)setCallPhase('outgoing');if(['ended','declined','missed','cancelled'].includes(call.status)){setCallError(call.status==='missed'?'Missed call.':call.status==='declined'?'Call declined.':'Call ended.');cleanupCall()}}}catch{}},1800);return()=>window.clearInterval(id)},[activeCall?.id,activeCall?.status])
+ useEffect(()=>{const id=window.setInterval(async()=>{try{const result=await post('/community/group-calls/incoming',{});const calls=result.calls||[];const incoming=calls.find(item=>item.call_id!==ignoredGroupCallRef.current);if(incoming&&!groupCall){setGroupCall(incoming);setGroupCallPhase('incoming')}else if(groupCall&&!calls.some(item=>item.call_id===groupCall.call_id)){groupRoomRef.current?.disconnect();groupRoomRef.current=null;setGroupCall(null);setGroupCallPhase('idle')}}catch{}},2200);return()=>window.clearInterval(id)},[groupCall?.call_id,groupCall?.status])
  const title=group?.name||person?.display_name||'Choose a conversation'
  return <main style={{height:'calc(100dvh - 66px - env(safe-area-inset-bottom))',minHeight:0,display:'flex',flexDirection:'column',background:'#08111f',color:'#e5edf8',overflow:'hidden'}}>
   <header style={{padding:12,display:'flex',alignItems:'center',gap:10,borderBottom:'1px solid #26394e',background:'#0b1929'}}>
    <button onClick={onBack} style={btn}>← AI Team</button><div style={{flex:1,minWidth:0}}><b style={{fontSize:15}}>DGS Community</b><div style={{fontSize:10,color:'#91a8c0'}}>People and AI specialists, together</div></div>
-   <div style={{position:'relative'}}><button type="button" onClick={()=>setNotificationsOpen(v=>!v)} aria-label="Notifications" aria-haspopup="dialog" aria-expanded={notificationsOpen} style={{...btn,position:'relative',fontSize:15}}>♢{unreadCount>0&&<span style={{position:'absolute',top:-6,right:-6,minWidth:17,height:17,borderRadius:20,background:'#dc2626',color:'#fff',fontSize:9,display:'grid',placeItems:'center',padding:'0 3px'}}>{unreadCount>99?'99+':unreadCount}</span>}</button>
+   <div style={{position:'relative'}}><button type="button" onClick={enablePush} title={pushEnabled?"Background alerts enabled":"Enable background message and call alerts"} aria-label="Enable background notifications" style={{...btn,fontSize:11}}>🔔</button><button type="button" onClick={()=>setNotificationsOpen(v=>!v)} aria-label="Notifications" aria-haspopup="dialog" aria-expanded={notificationsOpen} style={{...btn,position:'relative',fontSize:15}}>♢{unreadCount>0&&<span style={{position:'absolute',top:-6,right:-6,minWidth:17,height:17,borderRadius:20,background:'#dc2626',color:'#fff',fontSize:9,display:'grid',placeItems:'center',padding:'0 3px'}}>{unreadCount>99?'99+':unreadCount}</span>}</button>
     {notificationsOpen&&<div role="dialog" aria-label="Notifications" style={{position:'absolute',zIndex:30,top:42,right:0,width:'min(340px,88vw)',maxHeight:'min(65vh,480px)',overflowY:'auto',background:'#0d1b2b',border:'1px solid #36506e',borderRadius:12,boxShadow:'0 14px 35px #0008',padding:10}}>
      <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8,marginBottom:8}}><b style={{fontSize:12}}>Notifications</b><button onClick={markAllNotificationsRead} disabled={!unreadCount} style={tiny}>Mark all read</button></div>
      {!notifications.length&&<div style={{fontSize:11,color:'#8298b1',padding:12,textAlign:'center'}}>You're all caught up.</div>}
@@ -214,7 +317,7 @@ export default function CommunityChatHub({onBack}) {
    <button onClick={()=>setTab('groups')} style={{...btn,flex:1,background:tab==='groups'?'#174b62':'#10243a'}}>Groups{invites.length?' · '+invites.length:''}</button>
   </div>
   {(error||notice)&&<div role="status" style={{padding:8,background:error?'#421f2a':'#12382f',color:error?'#fecaca':'#a7f3d0',fontSize:11}}>{error||notice}<button onClick={()=>{setError('');setNotice('')}} style={{float:'right',border:0,background:'transparent',color:'inherit'}}>×</button></div>}
-  <div className="dgs-community-layout" style={{flex:1,minHeight:0,display:'grid',gridTemplateColumns:'minmax(220px,310px) minmax(0,1fr)'}}>
+  <div className={"dgs-community-layout"+(person?" has-private-chat":"")} style={{flex:1,minHeight:0,display:'grid',gridTemplateColumns:'minmax(220px,310px) minmax(0,1fr)'}}>
    <aside style={{minHeight:0,overflowY:'auto',borderRight:'1px solid #26394e',background:'#0b1929',padding:12}}>
     {tab==='people'?<>
      <input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Find DGS members…" style={field}/>
@@ -231,9 +334,9 @@ export default function CommunityChatHub({onBack}) {
    </aside>
    <section style={{minWidth:0,minHeight:0,display:'flex',flexDirection:'column',background:'#081522'}}>
     {(person||group)?<>
-     <div style={{padding:10,borderBottom:'1px solid #26394e',display:'flex',alignItems:'center',gap:8}}><Avatar name={title}/><div style={{flex:1,minWidth:0}}><b style={{fontSize:13}}>{title}</b><div style={{fontSize:10,color:'#8ba4bd'}}>{group?(group.member_count||groupMembers.length)+' members · '+group.visibility+' group':'@'+person.username}</div></div>
-      {person&&<><button onClick={()=>report('member',person.username)} style={btn}>Report</button><button onClick={()=>block(person)} style={btn}>Block</button></>}
-      {group&&<><button onClick={()=>setShowMembers(v=>!v)} style={btn}>Members</button><button onClick={()=>report('group')} style={btn}>Report</button></>}
+     <div style={{padding:10,borderBottom:'1px solid #26394e',display:'flex',alignItems:'center',gap:8}}>{person&&<button type="button" onClick={()=>{setPerson(null);setMessages([]);setDraft('')}} style={btn} aria-label="Back to chats">← Chats</button>}<Avatar name={title}/><div style={{flex:1,minWidth:0}}><b style={{fontSize:13}}>{title}</b><div style={{fontSize:10,color:'#8ba4bd'}}>{group?(group.member_count||groupMembers.length)+' members · '+group.visibility+' group':'@'+person.username}</div></div>
+      {person&&<><button type="button" onClick={()=>startCall('voice')} style={btn} aria-label="Start voice call">☎ Voice</button><button type="button" onClick={()=>startCall('video')} style={btn} aria-label="Start video call">▣ Video</button><button onClick={()=>report('member',person.username)} style={btn}>Report</button><button onClick={()=>block(person)} style={btn}>Block</button></>}
+      {group&&<><button type="button" onClick={()=>startGroupCall('voice')} style={btn}>☎ Voice call</button><button type="button" onClick={()=>startGroupCall('video')} style={btn}>▣ Video call</button><button onClick={()=>setShowMembers(v=>!v)} style={btn}>Members</button><button onClick={()=>report('group')} style={btn}>Report</button></>}
      </div>
      {group&&showMembers&&<div style={{padding:9,borderBottom:'1px solid #26394e',maxHeight:170,overflowY:'auto'}}>
       <div style={{display:'flex',gap:5,marginBottom:8}}><input value={inviteName} onChange={e=>setInviteName(e.target.value)} placeholder="Invite by @username" style={{...field,flex:1}}/><button onClick={invite} style={btn}>Invite</button></div>
@@ -257,13 +360,15 @@ export default function CommunityChatHub({onBack}) {
      <div style={{padding:9,borderTop:'1px solid #26394e',background:'#0b1929'}}>
       {replyTo&&<div style={{display:'flex',alignItems:'stretch',gap:8,padding:'8px 10px',marginBottom:7,borderLeft:'3px solid #7dd3fc',borderRadius:8,background:'#10243a'}}><div style={{minWidth:0,flex:1,overflow:'hidden'}}><b style={{display:'block',fontSize:9,color:'#bae6fd',marginBottom:3}}>Replying to {replyTo.speaker||'member'}</b><div style={{fontSize:10,color:'#c5d6e8',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{replyTo.text||'Attachment'}</div></div><button type="button" onClick={()=>setReplyTo(null)} aria-label="Cancel reply" style={tiny}>×</button></div>}
       {typingPeers.length>0&&<div style={{fontSize:10,color:'#7dd3fc',padding:'2px 4px 6px'}}>{typingPeers.join(', ')} {typingPeers.length===1?'is typing…':'are typing…'}</div>}
-      <div style={{display:'flex',gap:6,alignItems:'flex-end',flexWrap:'wrap'}}><button type="button" onClick={recording?stopVoiceNote:startVoiceNote} disabled={loading} style={{...btn,background:recording?'#7f1d1d':'#142b43',color:recording?'#fee2e2':'#dbeafe'}}>{recording?'■ Stop':'🎙 Voice'}</button><label style={{...btn,padding:'9px 10px',cursor:'pointer'}} title="Attach a photo, video or document">＋<input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime,application/pdf,text/plain,text/csv,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation" onChange={uploadAttachment} disabled={loading} style={{display:'none'}}/></label><textarea ref={composerRef} rows={1} value={draft} onChange={e=>handleComposerChange(e.target.value)} onBlur={()=>{if(typingTimerRef.current)window.clearTimeout(typingTimerRef.current);if(person)post('/community/chat/typing',{peer_username:person.username,is_typing:false}).catch(()=>{});if(group)post('/community/chat/typing',{group_id:group.id,is_typing:false}).catch(()=>{})}} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}}} placeholder={group?'Message this group…':'Write a private message…'} style={{...field,flex:'1 1 180px',minWidth:0,minHeight:40,maxHeight:120,resize:'none',overflowY:'auto',lineHeight:1.45}}/>{group&&<button onClick={askAI} disabled={loading||!draft.trim()} style={{...btn,background:'#174b62'}}>Ask AI</button>}<button onClick={send} disabled={loading||!draft.trim()} style={{...btn,background:'#145c58'}}>Send</button></div>
+      <div style={{display:'flex',gap:6,alignItems:'flex-end',flexWrap:'wrap'}}><button type="button" onClick={recording?stopVoiceNote:startVoiceNote} disabled={loading} style={{...btn,background:recording?'#7f1d1d':'#142b43',color:recording?'#fee2e2':'#dbeafe'}}>{recording?'■ Stop':'🎙 Voice'}</button><label style={{...btn,padding:'9px 10px',cursor:'pointer'}} title="Attach a photo, video or document">＋<input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime,application/pdf,text/plain,text/csv,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation" onChange={uploadAttachment} disabled={loading} style={{display:'none'}}/></label><textarea ref={composerRef} rows={1} value={draft} onChange={e=>handleComposerChange(e.target.value)} onBlur={()=>{if(typingTimerRef.current)window.clearTimeout(typingTimerRef.current);if(person)post('/community/chat/typing',{peer_username:person.username,is_typing:false}).catch(()=>{});if(group)post('/community/chat/typing',{group_id:group.id,is_typing:false}).catch(()=>{})}} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}}} placeholder={group?'Message this group…':'Write a private message…'} style={{...field,flex:'1 1 180px',minWidth:0,minHeight:40,maxHeight:120,resize:'none',overflowY:'auto',lineHeight:1.45}}/>{group&&<button onClick={askAI} disabled={loading||!draft.trim()} style={{...btn,background:'#174b62'}}>Ask AI</button>}<button type="button" onClick={send} disabled={sending||!draft.trim()||(!person&&!group)} aria-label="Send message" style={{...btn,background:'#0f766e',minWidth:76,opacity:sending?0.75:1}}>{sending?'Sending…':'Send ➤'}</button></div>
       {group&&group.role==='owner'&&<div style={{textAlign:'right',marginTop:6}}><button onClick={()=>manage('archive')} style={{...btn,color:'#fca5a5'}}>Archive group</button></div>}
       {group&&group.role!=='owner'&&<div style={{textAlign:'right',marginTop:6}}><button onClick={()=>manage('leave')} style={btn}>Leave group</button></div>}
      </div>
     </>:<div style={{flex:1,display:'grid',placeItems:'center',padding:24,textAlign:'center',color:'#8298b1'}}><div><div style={{fontSize:38}}>💬</div><b style={{display:'block',color:'#dbeafe',margin:8}}>Your DGS conversations</b><span style={{fontSize:12}}>Choose a member or group, or create a group.</span></div></div>}
    </section>
   </div>
+  {callPhase!=='idle'&&activeCall&&<div role="dialog" aria-modal="true" aria-label="Voice and video call" style={{position:'fixed',inset:0,zIndex:120,background:'#020817ee',display:'grid',placeItems:'center',padding:16}}><section style={{width:'min(560px,100%)',background:'#0d1b2b',border:'1px solid #36506e',borderRadius:18,padding:18,boxShadow:'0 24px 70px #000b',textAlign:'center'}}><div style={{fontSize:12,color:'#8ba4bd',marginBottom:8}}>{activeCall.call_type==='video'?'Incoming video call':'Incoming voice call'}</div><div style={{fontSize:20,fontWeight:850}}>{activeCall.peer?.display_name||person?.display_name||'DGS member'}</div><div style={{fontSize:11,color:'#9bb3ca',margin:'8px 0 16px'}}>{callPhase==='incoming'?'Calling you…':callPhase==='outgoing'?'Calling…':callPhase==='connected'?'Connected':'Connecting…'}</div>{activeCall.call_type==='video'?<div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:14}}><div ref={remoteVideoRef} style={{minHeight:130,background:'#020817',borderRadius:10,overflow:'hidden'}}/><div ref={localVideoRef} style={{minHeight:130,background:'#020817',borderRadius:10,overflow:'hidden'}}/></div>:<div ref={remoteVideoRef} style={{minHeight:1}}/>}{callError&&<div role="alert" style={{color:'#fecaca',fontSize:11,marginBottom:12}}>{callError}</div>}<div style={{display:'flex',justifyContent:'center',gap:10}}>{callPhase==='incoming'&&<><button type="button" onClick={answerCall} style={{...btn,background:'#15803d',padding:'11px 18px'}}>Accept</button><button type="button" onClick={declineCall} style={{...btn,background:'#b91c1c',padding:'11px 18px'}}>Decline</button></>}{callPhase==='connected'&&<><button type="button" onClick={toggleCallMic} style={btn}>{callMuted?'Unmute mic':'Mute mic'}</button>{activeCall.call_type==='video'&&<button type="button" onClick={toggleCallCamera} style={btn}>{callCameraEnabled?'Turn camera off':'Turn camera on'}</button>}</>}{callPhase!=='incoming'&&<button type="button" onClick={hangupCall} style={{...btn,background:'#b91c1c',padding:'11px 18px'}}>End call</button>}</div></section></div>}
+  {groupCallPhase!=='idle'&&groupCall&&<div role="dialog" aria-modal="true" aria-label="Group voice and video call" style={{position:'fixed',inset:0,zIndex:125,background:'#020817ee',display:'grid',placeItems:'center',padding:16}}><section style={{width:'min(760px,100%)',maxHeight:'90dvh',overflowY:'auto',background:'#0d1b2b',border:'1px solid #36506e',borderRadius:18,padding:18,boxShadow:'0 24px 70px #000b',textAlign:'center'}}><div style={{fontSize:12,color:'#8ba4bd',marginBottom:8}}>DGS group {groupCall.call_type} call</div><div style={{fontSize:20,fontWeight:850}}>{groupCall.group?.name||group?.name||'Group call'}</div><div style={{fontSize:11,color:'#9bb3ca',margin:'8px 0 16px'}}>{groupCallPhase==='incoming'?'A member is calling the group':groupCallPhase==='connected'?'Connected — members can join':'Connecting to group call…'}</div><div ref={groupRemoteMediaRef} style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(180px,1fr))',gap:8,minHeight:groupCallPhase==='connected'?130:0,marginBottom:12}}/>{groupCallError&&<div role="alert" style={{color:'#fecaca',fontSize:11,marginBottom:12}}>{groupCallError}</div>}<div style={{display:'flex',justifyContent:'center',gap:8,flexWrap:'wrap'}}>{groupCallPhase==='incoming'&&<><button type="button" onClick={joinGroupCall} style={{...btn,background:'#15803d',padding:'11px 18px'}}>Join call</button><button type="button" onClick={ignoreGroupCall} style={{...btn,background:'#b91c1c',padding:'11px 18px'}}>Not now</button></>}{groupCallPhase==='connected'&&<><button type="button" onClick={toggleGroupMic} style={btn}>{groupMuted?'Unmute mic':'Mute mic'}</button>{groupCall.call_type==='video'&&<button type="button" onClick={toggleGroupCamera} style={btn}>{groupCameraEnabled?'Turn camera off':'Turn camera on'}</button>}<button type="button" onClick={leaveGroupCall} style={{...btn,background:'#b91c1c'}}>Leave call</button></>}</div></section></div>}
   {createOpen&&<div role="dialog" aria-modal="true" style={{position:'fixed',inset:0,zIndex:80,background:'rgba(0,0,0,.72)',display:'grid',placeItems:'center',padding:16}}><form onSubmit={createGroup} style={{...panel,width:'min(100%,420px)',padding:18}}>
    <h2 style={{margin:'0 0 12px',fontSize:16}}>Create a DGS group</h2>
    <label style={label}>Group name<input required maxLength={80} value={groupName} onChange={e=>setGroupName(e.target.value)} style={{...field,marginTop:5}}/></label>
@@ -272,7 +377,7 @@ export default function CommunityChatHub({onBack}) {
    <div style={{display:'flex',gap:8,marginTop:16}}><button type="button" onClick={()=>setCreateOpen(false)} style={{...btn,flex:1}}>Cancel</button><button type="submit" disabled={loading} style={{...btn,flex:1,background:'#145c58'}}>Create group</button></div>
   </form></div>}
   {reportTarget&&<div role="dialog" aria-modal="true" aria-label="Report to moderators" style={{position:'fixed',inset:0,zIndex:60,background:'#020817cc',display:'grid',placeItems:'center',padding:16}}><form onSubmit={submitReport} style={{width:'min(440px,100%)',background:'#0d1b2b',border:'1px solid #36506e',borderRadius:14,padding:16,boxShadow:'0 20px 60px #0009'}}><b style={{fontSize:15}}>Report to DGS moderators</b><p style={{fontSize:11,color:'#9bb3ca',lineHeight:1.5}}>Reports are private. Explain what happened so moderators can review it.</p><textarea autoFocus required maxLength={500} aria-label="Reason for report" value={reportReason} onChange={e=>setReportReason(e.target.value)} rows={4} placeholder="Describe the concern…" style={{...field,resize:'vertical'}}/><div style={{display:'flex',gap:8,marginTop:12}}><button type="button" onClick={()=>setReportTarget(null)} style={{...btn,flex:1}}>Cancel</button><button type="submit" disabled={reporting||!reportReason.trim()} style={{...btn,flex:1,background:'#7f1d1d'}}>{reporting?'Sending…':'Send report'}</button></div></form></div>}
-  <style>{'@media(max-width:680px){.dgs-community-layout{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(140px,34%) minmax(0,1fr)}.dgs-community-layout>aside{border-right:0!important;border-bottom:1px solid #26394e}}'}</style>
+  <style>{'@media(max-width:680px){.dgs-community-layout{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(140px,34%) minmax(0,1fr)}.dgs-community-layout>aside{border-right:0!important;border-bottom:1px solid #26394e}.dgs-community-layout.has-private-chat{grid-template-rows:minmax(0,1fr)!important}.dgs-community-layout.has-private-chat>aside{display:none}.dgs-community-layout.has-private-chat>section{grid-row:1;min-height:0}}@media(max-width:680px){.dgs-community-layout section>div:first-child{flex-wrap:wrap}.dgs-community-layout section>div:first-child button{padding:7px 8px}}'}</style>
  </main>
 }
 function Avatar({name,src}){return <span style={{width:34,height:34,flex:'0 0 34px',borderRadius:50,display:'grid',placeItems:'center',overflow:'hidden',background:'#174b62',color:'#dbeafe',fontSize:12,fontWeight:900}}>{src?<img src={src} alt="" style={{width:'100%',height:'100%',objectFit:'cover'}}/>:String(name||'D').charAt(0).toUpperCase()}</span>}

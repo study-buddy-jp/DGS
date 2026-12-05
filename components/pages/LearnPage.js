@@ -44,6 +44,11 @@ export default function LearnPage() {
   const storageKey = user?.email ? `${STORAGE_KEY}:${user.email.toLowerCase()}` : STORAGE_KEY
   const [messages, setMessages] = useState([])
   const [showCommunityHub, setShowCommunityHub] = useState(false)
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('dgsCommunity') === '1' || params.has('dgsCall')) setShowCommunityHub(true)
+  }, [])
   const [activeSpecialist, setActiveSpecialist] = useState(null)
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
