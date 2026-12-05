@@ -14,6 +14,8 @@ export default function CommunityChatHub({onBack}) {
  const [createOpen,setCreateOpen]=useState(false),[groupName,setGroupName]=useState(''),[description,setDescription]=useState(''),[visibility,setVisibility]=useState('private')
  const [inviteName,setInviteName]=useState(''),[showMembers,setShowMembers]=useState(false),[replyTo,setReplyTo]=useState(null)
  const [typingPeers,setTypingPeers]=useState([]),[recording,setRecording]=useState(false)
+ const [notifications,setNotifications]=useState([]),[unreadCount,setUnreadCount]=useState(0),[notificationsOpen,setNotificationsOpen]=useState(false),[notificationOffset,setNotificationOffset]=useState(0)
+ const [reportTarget,setReportTarget]=useState(null),[reportReason,setReportReason]=useState(''),[reporting,setReporting]=useState(false)
  const recorderRef=useRef(null),recordingStreamRef=useRef(null),recordedChunksRef=useRef([]),typingTimerRef=useRef(null),recordingTargetRef=useRef(null)
 
  const refreshPeople=useCallback(async(q='')=>{
@@ -25,6 +27,13 @@ export default function CommunityChatHub({onBack}) {
   const r=await post('/community/chat/groups',{})
   if(r?.ok===false)throw new Error(r.error||'Could not load groups.')
   setGroups(r.groups||[]);setDiscover(r.discover||[]);setInvites(r.invites||[])
+ },[])
+ const refreshNotifications=useCallback(async(offset=0,append=false)=>{
+  const r=await post('/community/notifications/list',{limit:30,offset})
+  if(r?.ok===false)throw new Error(r.error||'Could not load notifications.')
+  setNotifications(current=>append?[...current,...(r.notifications||[])]:r.notifications||[])
+  setUnreadCount(Number(r.unread_count||0))
+  setNotificationOffset(offset+(r.notifications||[]).length)
  },[])
  const openPerson=useCallback(async(p)=>{
   setPerson(p);setGroup(null);setReplyTo(null);setTypingPeers([]);setError('');setLoading(true)
@@ -41,8 +50,9 @@ export default function CommunityChatHub({onBack}) {
   }catch(e){setMessages([]);setError(e.message)}finally{setLoading(false)}
  },[])
 
- useEffect(()=>{let active=true;(async()=>{try{const b=await post('/community/chat/bootstrap',{});if(b?.ok===false)throw new Error(b.error||'Could not prepare community profile.');await Promise.all([refreshPeople(),refreshGroups()])}catch(e){if(active)setError(e.message)}})();return()=>{active=false}},[refreshPeople,refreshGroups])
+ useEffect(()=>{let active=true;(async()=>{try{const b=await post('/community/chat/bootstrap',{});if(b?.ok===false)throw new Error(b.error||'Could not prepare community profile.');await Promise.all([refreshPeople(),refreshGroups(),refreshNotifications()])}catch(e){if(active)setError(e.message)}})();return()=>{active=false}},[refreshPeople,refreshGroups,refreshNotifications])
  useEffect(()=>{if(tab!=='people')return;const id=window.setTimeout(()=>refreshPeople(query).catch(()=>{}),250);return()=>window.clearTimeout(id)},[query,tab,refreshPeople])
+ useEffect(()=>{const id=window.setInterval(()=>refreshNotifications().catch(()=>{}),20000);return()=>window.clearInterval(id)},[refreshNotifications])
  useEffect(()=>{if(!person&&!group)return;const id=window.setInterval(async()=>{try{
   const [m,t]=await Promise.all([
    person?post('/community/messages/list',{peer_username:person.username}):post('/community/chat/groups/messages',{group_id:group.id}),
@@ -75,18 +85,22 @@ export default function CommunityChatHub({onBack}) {
  async function invite(){if(!group||!inviteName.trim())return;const r=await post('/community/chat/groups/invite',{group_id:group.id,username:inviteName.trim()});if(r?.ok===false)setError(r.error||'Invitation failed.');else{setNotice('Invitation sent.');setInviteName('')}}
  async function uploadAttachment(event){
   const file=event.target.files&&event.target.files[0];event.target.value='';if(!file)return
-  if(!['image/jpeg','image/png','image/webp','video/mp4','video/webm','video/quicktime'].includes(file.type)){setError('Choose a supported photo or video file.');return}
+  const allowed=['image/jpeg','image/png','image/webp','video/mp4','video/webm','video/quicktime','application/pdf','text/plain','text/csv','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.openxmlformats-officedocument.presentationml.presentation']
+  if(!allowed.includes(file.type)){setError('Choose a supported photo, video, PDF, text, CSV or Office document.');return}
+  if(file.size>14*1024*1024){setError('Attachments must be smaller than 14 MB.');return}
+  if(!person&&!group){setError('Open a private chat or group before attaching a file.');return}
+  const target=person?{type:'person',username:person.username}:{type:'group',id:group.id}
   setLoading(true);setError('')
   try{
    const encoded=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||'').split(',')[1]||'');reader.onerror=()=>reject(new Error('Could not read this file.'));reader.readAsDataURL(file)})
-   const uploaded=await post('/community/media/upload',{file_b64:encoded,mime_type:file.type})
+   const uploaded=await post('/community/media/upload',{file_b64:encoded,mime_type:file.type,file_name:file.name})
    if(uploaded?.ok===false)throw new Error(uploaded.error||'Upload failed.')
-   const payload={text:draft.trim()||('Shared a '+uploaded.media_type),media_path:uploaded.media_path,media_type:uploaded.media_type}
-   const sent=person?await post('/community/messages/send',{peer_username:person.username,...payload}):await post('/community/chat/groups/send',{group_id:group.id,...payload})
+   const payload={text:draft.trim()||(uploaded.media_type==='file'?'Shared a file: '+uploaded.file_name:'Shared a '+uploaded.media_type),media_path:uploaded.media_path,media_type:uploaded.media_type,mime_type:uploaded.mime_type,file_name:uploaded.file_name}
+   const sent=target.type==='person'?await post('/community/messages/send',{peer_username:target.username,...payload}):await post('/community/chat/groups/send',{group_id:target.id,...payload})
    if(sent?.ok===false)throw new Error(sent.error||'Attachment could not be sent.')
    setDraft('')
-   if(group){const refreshed=await post('/community/chat/groups/messages',{group_id:group.id});setMessages(refreshed.messages||[])}
-   else{const refreshed=await post('/community/messages/list',{peer_username:person.username});setMessages(refreshed.messages||[])}
+   if(target.type==='group'&&group?.id===target.id){const refreshed=await post('/community/chat/groups/messages',{group_id:target.id});setMessages(refreshed.messages||[])}
+   else if(target.type==='person'&&person?.username===target.username){const refreshed=await post('/community/messages/list',{peer_username:target.username});setMessages(refreshed.messages||[])}
   }catch(e){setError(e.message||'Attachment upload failed.')}finally{setLoading(false)}
  }
  async function sendVoiceBlob(blob){
@@ -140,13 +154,23 @@ export default function CommunityChatHub({onBack}) {
  }
  async function askAI(){if(!group||!draft.trim()){setError('Write a question for the AI specialists first.');return}setLoading(true);setError('');try{const r=await post('/community/chat/groups/ai-reply',{group_id:group.id,question:draft.trim()});if(r?.ok===false)throw new Error(r.error||'AI specialists unavailable.');setMessages(v=>[...v,...(r.messages||[])]);setDraft('')}catch(e){setError(e.message)}finally{setLoading(false)}}
  async function manage(action,username=''){const r=await post('/community/chat/groups/manage',{group_id:group.id,action,username});if(r?.ok===false){setError(r.error||'Group update failed.');return}if(action==='leave'||action==='archive'){setGroup(null);setMessages([]);refreshGroups()}else{const m=await post('/community/chat/groups/members',{group_id:group.id});setGroupMembers(m.members||[])}}
- async function report(type,username='',messageId=''){const reason=window.prompt('Briefly describe the concern for DGS moderators:');if(!reason?.trim())return;const r=await post('/community/chat/report',{report_type:type,username,group_id:group?.id||'',message_id:messageId,reason:reason.trim()});if(r?.ok===false)setError(r.error||'Report failed.');else setNotice('Report sent to DGS moderators.')}
+ function report(type,username='',messageId=''){setReportTarget({type,username,messageId,groupId:group?.id||''});setReportReason('')}
+ async function submitReport(event){event.preventDefault();if(!reportTarget||!reportReason.trim())return;setReporting(true);setError('');try{const r=await post('/community/chat/report',{report_type:reportTarget.type,username:reportTarget.username,group_id:reportTarget.groupId,message_id:reportTarget.messageId,reason:reportReason.trim()});if(r?.ok===false)throw new Error(r.error||'Report failed.');setReportTarget(null);setReportReason('');setNotice('Report sent privately to DGS moderators.')}catch(e){setError(e.message||'Report failed.')}finally{setReporting(false)}}
+ async function markAllNotificationsRead(){const r=await post('/community/notifications/read',{});if(r?.ok===false){setError(r.error||'Could not mark notifications as read.');return}setNotifications(current=>current.map(item=>({...item,read_ts:item.read_ts||Math.floor(Date.now()/1000)})));setUnreadCount(0)}
+ async function openNotification(item){if(!item.read_ts){const r=await post('/community/notifications/read',{ids:[item.id]});if(r?.ok!==false){setNotifications(current=>current.map(n=>n.id===item.id?{...n,read_ts:Math.floor(Date.now()/1000)}:n));setUnreadCount(v=>Math.max(0,v-1))}}if(item.actor?.username){setNotificationsOpen(false);setTab('people');openPerson({username:item.actor.username,display_name:item.actor.display_name,avatar_url:item.actor.avatar_url})}}
  async function block(p){if(!window.confirm('Block @'+p.username+'? Neither of you will be able to message the other.'))return;const r=await post('/community/chat/block',{username:p.username});if(r?.ok===false)setError(r.error||'Could not block member.');else{setNotice('Member blocked.');setPerson(null);setMessages([]);refreshPeople()}}
 
  const title=group?.name||person?.display_name||'Choose a conversation'
  return <main style={{height:'calc(100dvh - 66px - env(safe-area-inset-bottom))',minHeight:0,display:'flex',flexDirection:'column',background:'#08111f',color:'#e5edf8',overflow:'hidden'}}>
   <header style={{padding:12,display:'flex',alignItems:'center',gap:10,borderBottom:'1px solid #26394e',background:'#0b1929'}}>
    <button onClick={onBack} style={btn}>← AI Team</button><div style={{flex:1,minWidth:0}}><b style={{fontSize:15}}>DGS Community</b><div style={{fontSize:10,color:'#91a8c0'}}>People and AI specialists, together</div></div>
+   <div style={{position:'relative'}}><button type="button" onClick={()=>setNotificationsOpen(v=>!v)} aria-label="Notifications" aria-expanded={notificationsOpen} style={{...btn,position:'relative',fontSize:15}}>♢{unreadCount>0&&<span style={{position:'absolute',top:-6,right:-6,minWidth:17,height:17,borderRadius:20,background:'#dc2626',color:'#fff',fontSize:9,display:'grid',placeItems:'center',padding:'0 3px'}}>{unreadCount>99?'99+':unreadCount}</span>}</button>
+    {notificationsOpen&&<div style={{position:'absolute',zIndex:30,top:42,right:0,width:'min(340px,88vw)',maxHeight:'min(65vh,480px)',overflowY:'auto',background:'#0d1b2b',border:'1px solid #36506e',borderRadius:12,boxShadow:'0 14px 35px #0008',padding:10}}>
+     <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8,marginBottom:8}}><b style={{fontSize:12}}>Notifications</b><button onClick={markAllNotificationsRead} disabled={!unreadCount} style={tiny}>Mark all read</button></div>
+     {!notifications.length&&<div style={{fontSize:11,color:'#8298b1',padding:12,textAlign:'center'}}>You're all caught up.</div>}
+     {notifications.map(item=><button key={item.id} onClick={()=>openNotification(item)} style={{display:'block',width:'100%',textAlign:'left',padding:9,marginBottom:5,border:0,borderRadius:8,background:item.read_ts?'#10243a':'#163b50',color:'#e5edf8',cursor:'pointer'}}><div style={{fontSize:11,fontWeight:item.read_ts?500:800}}>{item.actor?.display_name||'DGS Community'} · {item.message||item.kind}</div><small style={{display:'block',fontSize:9,color:'#8da4be',marginTop:4}}>{item.created_ts?new Date(item.created_ts*1000).toLocaleString():''}</small></button>)}
+     {notifications.length>=notificationOffset&&<button onClick={()=>refreshNotifications(notificationOffset,true).catch(e=>setError(e.message))} style={{...btn,width:'100%',marginTop:4}}>Load older notifications</button>}
+    </div>}</div>
   </header>
   <div style={{display:'flex',gap:6,padding:10,borderBottom:'1px solid #26394e'}}>
    <button onClick={()=>setTab('people')} style={{...btn,flex:1,background:tab==='people'?'#174b62':'#10243a'}}>People & messages</button>
@@ -187,6 +211,7 @@ export default function CommunityChatHub({onBack}) {
        {m.media_url&&m.media_type==='audio'&&<audio src={m.media_url} controls preload="none" style={{display:'block',width:'min(100%,280px)',marginTop:7}}/>}
        {m.media_url&&m.media_type==='image'&&<img src={m.media_url} alt="Shared image" style={{display:'block',maxWidth:'100%',maxHeight:260,objectFit:'contain',borderRadius:8,marginTop:7}}/>}
        {m.media_url&&m.media_type==='video'&&<video src={m.media_url} controls playsInline style={{display:'block',maxWidth:'100%',maxHeight:260,borderRadius:8,marginTop:7}}/>}
+       {m.media_url&&m.media_type==='file'&&<a href={m.media_url} target="_blank" rel="noreferrer" download={m.file_name||true} style={{display:'inline-flex',gap:7,alignItems:'center',marginTop:7,padding:'8px 10px',borderRadius:8,background:'#0b3147',color:'#bae6fd',fontSize:11,textDecoration:'none',overflowWrap:'anywhere'}}>📎 {m.file_name||'Download attachment'}</a>}
        <div style={{display:'flex',justifyContent:'flex-end',gap:8,marginTop:5}}><small style={{fontSize:8,color:'#9bb3ca'}}>{m.created_ts?new Date(m.created_ts*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):''}</small>{group&&<button onClick={()=>setReplyTo(m)} style={tiny}>Reply</button>}{!m.is_mine&&<button onClick={()=>report('message',person?.username||'',m.id)} style={tiny}>Report</button>}</div>
       </div>)}
       {!messages.length&&!loading&&<div style={{margin:'auto',textAlign:'center',color:'#8298b1',fontSize:12}}>Start the conversation. Keep it respectful and helpful.</div>}
@@ -194,7 +219,7 @@ export default function CommunityChatHub({onBack}) {
      <div style={{padding:9,borderTop:'1px solid #26394e',background:'#0b1929'}}>
       {replyTo&&<div style={{fontSize:10,color:'#9fc4e8',marginBottom:5}}>Replying to {replyTo.speaker||'member'} <button onClick={()=>setReplyTo(null)} style={btn}>Cancel</button></div>}
       {typingPeers.length>0&&<div style={{fontSize:10,color:'#7dd3fc',padding:'2px 4px 6px'}}>{typingPeers.join(', ')} {typingPeers.length===1?'is typing…':'are typing…'}</div>}
-      <div style={{display:'flex',gap:6,alignItems:'center'}}><button type="button" onClick={recording?stopVoiceNote:startVoiceNote} disabled={loading} style={{...btn,background:recording?'#7f1d1d':'#142b43',color:recording?'#fee2e2':'#dbeafe'}}>{recording?'■ Stop':'🎙 Voice'}</button><label style={{...btn,padding:'9px 10px',cursor:'pointer'}} title="Attach a photo or video">＋<input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" onChange={uploadAttachment} disabled={loading} style={{display:'none'}}/></label><input value={draft} onChange={e=>handleDraftChange(e.target.value)} onBlur={()=>{if(typingTimerRef.current)window.clearTimeout(typingTimerRef.current);if(person)post('/community/chat/typing',{peer_username:person.username,is_typing:false}).catch(()=>{});if(group)post('/community/chat/typing',{group_id:group.id,is_typing:false}).catch(()=>{})}} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}}} placeholder={group?'Message this group…':'Write a private message…'} style={{...field,flex:1,minWidth:0}}/>{group&&<button onClick={askAI} disabled={loading||!draft.trim()} style={{...btn,background:'#174b62'}}>Ask AI</button>}<button onClick={send} disabled={loading||!draft.trim()} style={{...btn,background:'#145c58'}}>Send</button></div>
+      <div style={{display:'flex',gap:6,alignItems:'center'}}><button type="button" onClick={recording?stopVoiceNote:startVoiceNote} disabled={loading} style={{...btn,background:recording?'#7f1d1d':'#142b43',color:recording?'#fee2e2':'#dbeafe'}}>{recording?'■ Stop':'🎙 Voice'}</button><label style={{...btn,padding:'9px 10px',cursor:'pointer'}} title="Attach a photo, video or document">＋<input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime,application/pdf,text/plain,text/csv,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation" onChange={uploadAttachment} disabled={loading} style={{display:'none'}}/></label><input value={draft} onChange={e=>handleDraftChange(e.target.value)} onBlur={()=>{if(typingTimerRef.current)window.clearTimeout(typingTimerRef.current);if(person)post('/community/chat/typing',{peer_username:person.username,is_typing:false}).catch(()=>{});if(group)post('/community/chat/typing',{group_id:group.id,is_typing:false}).catch(()=>{})}} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}}} placeholder={group?'Message this group…':'Write a private message…'} style={{...field,flex:1,minWidth:0}}/>{group&&<button onClick={askAI} disabled={loading||!draft.trim()} style={{...btn,background:'#174b62'}}>Ask AI</button>}<button onClick={send} disabled={loading||!draft.trim()} style={{...btn,background:'#145c58'}}>Send</button></div>
       {group&&group.role==='owner'&&<div style={{textAlign:'right',marginTop:6}}><button onClick={()=>manage('archive')} style={{...btn,color:'#fca5a5'}}>Archive group</button></div>}
       {group&&group.role!=='owner'&&<div style={{textAlign:'right',marginTop:6}}><button onClick={()=>manage('leave')} style={btn}>Leave group</button></div>}
      </div>
@@ -208,7 +233,8 @@ export default function CommunityChatHub({onBack}) {
    <label style={{...label,marginTop:12}}>Who can join?<select value={visibility} onChange={e=>setVisibility(e.target.value)} style={{...field,marginTop:5}}><option value="public">Public — discoverable by DGS members</option><option value="private">Private — invitation only</option></select></label>
    <div style={{display:'flex',gap:8,marginTop:16}}><button type="button" onClick={()=>setCreateOpen(false)} style={{...btn,flex:1}}>Cancel</button><button type="submit" disabled={loading} style={{...btn,flex:1,background:'#145c58'}}>Create group</button></div>
   </form></div>}
-  <style>{'@media(max-width:680px){.dgs-community-layout{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(140px,34%) minmax(0,1fr)}.dgs-community-layout>aside{border-right:0!important;border-bottom:1px solid #26394e}}'}</style>
+  {reportTarget&&<div role="dialog" aria-modal="true" aria-label="Report to moderators" style={{position:'fixed',inset:0,zIndex:60,background:'#020817cc',display:'grid',placeItems:'center',padding:16}}><form onSubmit={submitReport} style={{width:'min(440px,100%)',background:'#0d1b2b',border:'1px solid #36506e',borderRadius:14,padding:16,boxShadow:'0 20px 60px #0009'}}><b style={{fontSize:15}}>Report to DGS moderators</b><p style={{fontSize:11,color:'#9bb3ca',lineHeight:1.5}}>Reports are private. Explain what happened so moderators can review it.</p><textarea required maxLength={500} value={reportReason} onChange={e=>setReportReason(e.target.value)} rows={4} placeholder="Describe the concern…" style={{...field,resize:'vertical'}}/><div style={{display:'flex',gap:8,marginTop:12}}><button type="button" onClick={()=>setReportTarget(null)} style={{...btn,flex:1}}>Cancel</button><button type="submit" disabled={reporting||!reportReason.trim()} style={{...btn,flex:1,background:'#7f1d1d'}}>{reporting?'Sending…':'Send report'}</button></div></form></div>}
+  <style>{'@media(max-width:680px){.dgs-community-layout{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(140px,34%) minmax(0,1fr)}.dgs-community-layout>aside{border-right:0!important;border-bottom:1px solid #26394e}}'}
  </main>
 }
 function Avatar({name,src}){return <span style={{width:34,height:34,flex:'0 0 34px',borderRadius:50,display:'grid',placeItems:'center',overflow:'hidden',background:'#174b62',color:'#dbeafe',fontSize:12,fontWeight:900}}>{src?<img src={src} alt="" style={{width:'100%',height:'100%',objectFit:'cover'}}/>:String(name||'D').charAt(0).toUpperCase()}</span>}
