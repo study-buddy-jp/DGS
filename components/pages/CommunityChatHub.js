@@ -62,6 +62,7 @@ export default function CommunityChatHub({onBack}) {
  async function uploadAttachment(event){
   const file=event.target.files&&event.target.files[0];event.target.value='';if(!file)return
   if(!['image/jpeg','image/png','image/webp','video/mp4','video/webm','video/quicktime'].includes(file.type)){setError('Choose a JPG, PNG, WEBP photo or MP4, WEBM, MOV video.');return}
+  if(file.size>14*1024*1024){setError('Choose a photo or video smaller than 14 MB.');return}
   setLoading(true);setError('')
   try{
    const encoded=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||'').split(',')[1]||'');reader.onerror=()=>reject(new Error('Could not read this file.'));reader.readAsDataURL(file)})
