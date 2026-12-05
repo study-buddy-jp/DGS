@@ -19,8 +19,21 @@ const MEMBERS = [
   { id: 'GitHub', emoji: '🐙', role: 'The collaboration keeper', color: '#c4b5fd', intro: 'Great ideas. Now let us track the changes properly.' },
   { id: 'GitHub Copilot', emoji: '🤖', role: 'The AI coding assistant', color: '#a5b4fc', intro: 'I can help draft the code. You still get to make the decisions.' },
   { id: 'SQL', emoji: '🗄️', role: 'The data organiser', color: '#fb923c', intro: 'Where will all this information live? I have a few questions.' },
+  { id: 'QA Tester', emoji: '🧪', role: 'The bug detective', color: '#fda4af', intro: 'It works once? Wonderful. Now let me click it twice.' },
+  { id: 'Cybersecurity', emoji: '🛡️', role: 'The security guardian', color: '#86efac', intro: 'I ask the awkward security questions before launch day.' },
+  { id: 'Accessibility', emoji: '♿', role: 'The inclusive design advocate', color: '#a5b4fc', intro: 'If everyone cannot use it, we are not finished.' },
+  { id: 'DevOps', emoji: '🚀', role: 'The release engineer', color: '#93c5fd', intro: 'Build, ship, monitor, recover. And please automate it.' },
+  { id: 'API Engineer', emoji: '🔌', role: 'The integration specialist', color: '#67e8f9', intro: 'I make services talk without shouting at each other.' },
+  { id: 'UX Designer', emoji: '🧭', role: 'The user advocate', color: '#f9a8d4', intro: 'But does this make sense to the person using it?' },
+  { id: 'Docker', emoji: '🐳', role: 'The container specialist', color: '#7dd3fc', intro: 'It works on my machine? Let us make it work everywhere.' },
+  { id: 'Cloud Engineer', emoji: '☁️', role: 'The infrastructure planner', color: '#c4b5fd', intro: 'I think about reliability, scale, backups and cost.' },
+  { id: 'Data Analyst', emoji: '📊', role: 'The evidence-first analyst', color: '#fcd34d', intro: 'Interesting claim. What do the numbers say?' },
+  { id: 'Technical Writer', emoji: '📝', role: 'The documentation expert', color: '#fdba74', intro: 'Document it now, or future-you will file a complaint.' },
 ]
-const STARTERS = ['I want to build a website', 'HTML, CSS and JavaScript: who goes first?', 'Help me plan my first app', 'What are we debating today?']
+const STARTERS = ['I want to build a website', 'Roast this design (kindly)', 'Help me plan my first app', 'Let’s debug a problem', 'What tools does my project need?']
+
+const TOOLKITS = ['Project planning', 'UI/UX design', 'Frontend development', 'Backend development', 'Mobile development', 'Databases', 'API integrations', 'Automation', 'Testing and QA', 'Debugging', 'Cybersecurity', 'Accessibility', 'Git and version control', 'Code review', 'Documentation', 'Deployment and CI/CD', 'Cloud infrastructure', 'Containers', 'Performance monitoring', 'Data analytics']
+const TOOLKIT_NOTE = 'These are specialist capabilities the AI team can advise on. Actual file edits, code execution, repository changes and deployments require connected tools and permission.'
 
 const msgAction = { border: '1px solid #36506e', borderRadius: 7, background: '#10233a', color: '#b8cbe0', padding: '3px 6px', fontSize: 11, cursor: 'pointer' }
 
@@ -41,6 +54,8 @@ export default function LearnPage() {
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
   const [showMembers, setShowMembers] = useState(false)
+  const [showToolbox, setShowToolbox] = useState(false)
+  const [suggestedToolkits, setSuggestedToolkits] = useState([])
   const [showSearch, setShowSearch] = useState(false)
   const [search, setSearch] = useState('')
   const [replyTo, setReplyTo] = useState(null)
@@ -90,6 +105,7 @@ export default function LearnPage() {
     try {
       const result = await post('/community/tech-chat', { message: contextMessage.slice(0, 2400), history })
       const replies = result?.messages || result?.data?.messages
+      setSuggestedToolkits(Array.isArray(result?.toolkits) ? result.toolkits.filter(item => TOOLKITS.includes(item)).slice(0, 4) : [])
       if (!Array.isArray(replies) || !replies.length) throw new Error(result?.error || result?.data?.error || 'The community could not respond. Please try again.')
       const next = replies.slice(0, 4).map((reply, index) => ({
         id: `ai-${Date.now()}-${index}`,
@@ -110,6 +126,7 @@ export default function LearnPage() {
     const fresh = welcomeMessages()
     setMessages(fresh)
     setError('')
+    setSuggestedToolkits([])
     try { localStorage.setItem(storageKey, JSON.stringify(fresh)) } catch {}
   }
 
@@ -143,13 +160,27 @@ export default function LearnPage() {
             </div>
             <button type="button" onClick={() => { setShowSearch(value => !value); setSearch('') }} aria-label="Search messages" style={{ border: '1px solid #29415f', background: '#10233a', color: '#cfe4ff', borderRadius: 12, padding: '9px 11px', fontSize: 15, cursor: 'pointer' }}>⌕</button>
             <button type="button" onClick={() => setShowMembers(value => !value)} aria-label="Show community members" style={{ border: '1px solid #29415f', background: '#10233a', color: '#cfe4ff', borderRadius: 12, padding: '9px 11px', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>👥 {MEMBERS.length}</button>
+            <button type="button" onClick={() => setShowToolbox(value => !value)} aria-label="Show technology toolkits" style={{ border: '1px solid #29415f', background: '#10233a', color: '#cfe4ff', borderRadius: 12, padding: '9px 11px', fontSize: 12, cursor: 'pointer' }}>🧰</button>
           </div>
-          {showMembers && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, marginTop: 13 }}>
-            {MEMBERS.map(member => <span key={member.id} style={{ border: '1px solid #29415f', background: '#10233a', borderRadius: 999, padding: '6px 9px', fontSize: 11, color: member.color }}>{member.emoji} {member.id}</span>)}
+          {showMembers && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))', gap: 8, marginTop: 13, maxHeight: 250, overflowY: 'auto' }}>
+            {MEMBERS.map(member => <div key={member.id} style={{ border: '1px solid #29415f', background: '#10233a', borderRadius: 12, padding: '9px 10px' }}>
+              <div style={{ fontSize: 11, fontWeight: 850, color: member.color }}>{member.emoji} {member.id}</div>
+              <div style={{ fontSize: 10, color: '#8da4be', marginTop: 3 }}>{member.role}</div>
+              <div style={{ fontSize: 10, color: '#cbd5e1', marginTop: 5, lineHeight: 1.45 }}>{member.intro}</div>
+            </div>)}
+          </div>}
+          {showToolbox && <div style={{ marginTop: 12, border: '1px solid #29415f', background: '#0c1a2b', borderRadius: 13, padding: 11 }}>
+            <div style={{ fontSize: 11, fontWeight: 850, color: '#bfdbfe', marginBottom: 8 }}>THE TECH TOOLBOX · {TOOLKITS.length} SPECIALIST AREAS</div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>{TOOLKITS.map(item => <span key={item} style={{ border: '1px solid #29415f', background: '#10233a', color: '#cbd5e1', borderRadius: 999, padding: '5px 8px', fontSize: 10 }}>{item}</span>)}</div>
+            <div style={{ color: '#8298b1', fontSize: 9, lineHeight: 1.5, marginTop: 9 }}>{TOOLKIT_NOTE}</div>
           </div>}
         </div>
       </header>
 
+      {suggestedToolkits.length > 0 && <div style={{ width: '100%', maxWidth: 850, margin: '0 auto', padding: '8px 14px 0' }}>
+        <div style={{ fontSize: 9, color: '#7dd3fc', marginBottom: 5 }}>SPECIALISTS ON THIS TOPIC</div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>{suggestedToolkits.map(item => <span key={item} style={{ border: '1px solid #285477', background: '#102a43', color: '#bfdbfe', borderRadius: 999, padding: '4px 8px', fontSize: 9 }}>{item}</span>)}</div>
+      </div>}
       <section style={{ width: '100%', maxWidth: 850, margin: '0 auto', padding: '14px 14px 0' }}>
         <div style={{ background: 'linear-gradient(120deg,#102a43,#172554)', border: '1px solid #244568', borderRadius: 16, padding: '13px 15px' }}>
           <div style={{ fontSize: 12, fontWeight: 800, color: '#bfdbfe', marginBottom: 4 }}>THE HOUSE RULE</div>
