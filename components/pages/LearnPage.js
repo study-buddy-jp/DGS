@@ -26,6 +26,8 @@ function welcomeMessages() {
 }
 
 export default function LearnPage() {
+  const { user, navigate } = useApp()
+  const storageKey = user?.email ? `${STORAGE_KEY}:${user.email.toLowerCase()}` : STORAGE_KEY
   const [messages, setMessages] = useState([])
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
@@ -103,6 +105,19 @@ export default function LearnPage() {
     </main>
   )
 
+  if (!user) return (
+    <main style={{ minHeight: '100dvh', background: '#08111f', color: '#e5edf8', display: 'grid', placeItems: 'center', padding: 24, paddingBottom: 100 }}>
+      <section style={{ maxWidth: 420, textAlign: 'center', background: '#102033', border: '1px solid #29415f', borderRadius: 22, padding: 26 }}>
+        <div style={{ fontSize: 48, marginBottom: 12 }}>💬</div>
+        <h1 style={{ fontSize: 23, fontWeight: 900, marginBottom: 9 }}>Join the DGS Tech Community</h1>
+        <p style={{ color: '#9fb1c8', fontSize: 13, lineHeight: 1.7, marginBottom: 20 }}>Sign in or create your DGS account to join the conversation with our AI technology personalities.</p>
+        <div style={{ display: 'flex', gap: 9 }}>
+          <button onClick={() => navigate('login')} style={{ flex: 1, border: '1px solid #34516f', borderRadius: 12, padding: 12, background: '#172b43', color: '#dbeafe', fontWeight: 800, cursor: 'pointer' }}>Sign in</button>
+          <button onClick={() => navigate('signup')} style={{ flex: 1, border: 0, borderRadius: 12, padding: 12, background: '#2563eb', color: '#fff', fontWeight: 800, cursor: 'pointer' }}>Create account</button>
+        </div>
+      </section>
+    </main>
+  )
   return (
     <main style={{ minHeight: '100dvh', background: '#08111f', color: '#e5edf8', paddingBottom: 'calc(82px + env(safe-area-inset-bottom))', display: 'flex', flexDirection: 'column' }}>
       <header style={{ position: 'sticky', top: 0, zIndex: 20, background: 'rgba(8,17,31,.96)', backdropFilter: 'blur(16px)', borderBottom: '1px solid #1e314a', padding: '15px 16px 12px' }}>
