@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { post } from '../../lib/api'
 import { useApp } from '../../lib/context'
+import CommunityChatHub from './CommunityChatHub'
 
 const STORAGE_KEY = 'dgs_tech_community_v1'
 const MEMBERS = [
@@ -41,6 +42,7 @@ export default function LearnPage() {
   const { user, navigate } = useApp()
   const storageKey = user?.email ? `${STORAGE_KEY}:${user.email.toLowerCase()}` : STORAGE_KEY
   const [messages, setMessages] = useState([])
+  const [showCommunityHub, setShowCommunityHub] = useState(false)
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
   const [composerFocused, setComposerFocused] = useState(false)
@@ -215,6 +217,8 @@ export default function LearnPage() {
     </main>
   )
 
+  if (showCommunityHub) return <CommunityChatHub onBack={() => setShowCommunityHub(false)} />
+
   return (
     <main className="dgs-wa-shell" style={{ height: 'calc(var(--dgs-chat-visible-height, 100dvh) - var(--dgs-chat-nav-space, 66px) - env(safe-area-inset-bottom))', minHeight: 0, overflow: 'hidden', background: '#08111f', color: '#e5edf8', paddingBottom: 0, boxSizing: 'border-box', display: 'grid', gridTemplateColumns: 'minmax(270px, 320px) minmax(0, 1fr)' }}>
       <style>{".dgs-wa-shell{border:1px solid #26394e}.dgs-wa-sidebar{min-width:0;min-height:0;display:flex;flex-direction:column;background:#0b1929;border-right:1px solid #26394e}.dgs-wa-sidebar-top{padding:18px 16px 14px;border-bottom:1px solid #26394e}.dgs-wa-search{width:100%;box-sizing:border-box;border:1px solid #30465e;border-radius:9px;background:#14263a;color:#e5edf8;padding:10px 12px;outline:none;font-size:12px}.dgs-wa-filter{border:0;border-radius:999px;background:#18352e;color:#9fe3d4;padding:6px 11px;font-size:10px;font-weight:750}.dgs-wa-chat-row{display:flex;gap:11px;align-items:center;width:100%;border:0;border-bottom:1px solid #203247;background:#102b35;color:#e5edf8;padding:13px 14px;text-align:left;cursor:pointer}.dgs-wa-chat-row:hover{background:#153747}.dgs-wa-conversation{min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden}.dgs-wa-message-row{transition:transform .14s ease}.dgs-wa-message-bubble{display:block;width:fit-content;max-width:100%;overflow-wrap:anywhere}.dgs-wa-message-bubble.is-sender{max-width:min(72vw,540px);background:#2563eb!important;border-color:#3b82f6!important}.dgs-wa-message-bubble.is-reply{background:#182a3d}.dgs-wa-members-popover{position:absolute;top:calc(100% + 7px);left:0;z-index:70;width:min(340px,calc(100vw - 32px));max-height:min(58vh,390px);overflow:hidden;border:1px solid #36506a;border-radius:12px;background:#0d1b2b;box-shadow:0 12px 30px rgba(0,0,0,.34)}.dgs-wa-members-popover.is-up{top:auto;bottom:calc(100% + 7px)}.dgs-wa-members-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:8px;max-height:min(48vh,310px);overflow-y:auto}@media(max-width:760px){.dgs-wa-shell{display:flex!important;flex-direction:column;border:0}.dgs-wa-sidebar{display:none}.dgs-wa-conversation{flex:1}.dgs-wa-members-popover{left:auto;right:0;width:min(360px,calc(100vw - 24px))}}@media(max-width:420px){.dgs-wa-members-list{grid-template-columns:1fr}}"}</style>
@@ -249,6 +253,7 @@ export default function LearnPage() {
               <div style={{ fontSize: 15, fontWeight: 800, letterSpacing: '-.2px', color: '#f8fafc' }}>DGS Tech Community</div>
               <div style={{ fontSize: 10, color: '#7dd3fc', marginTop: 3 }}>24 AI specialists · Group conversation</div>
             </div>
+            <button type="button" onClick={() => setShowCommunityHub(true)} aria-label="Open member and group chats" title="People and groups" style={{ border: '1px solid #287b70', background: '#123b4a', color: '#d1fae5', borderRadius: 10, padding: '8px 10px', fontSize: 11, fontWeight: 850, cursor: 'pointer' }}>People & Groups</button>
             <button type="button" onClick={() => window.dispatchEvent(new Event('dgs-install-app'))} aria-label="Install DGS app" title="Install DGS" style={{ border: '1px solid #287b70', background: '#0f766e', color: '#fff', borderRadius: 10, padding: '8px 12px', fontSize: 11, fontWeight: 850, cursor: 'pointer' }}>Install</button>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 9 }}>
