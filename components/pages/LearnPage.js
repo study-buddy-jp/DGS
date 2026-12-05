@@ -48,6 +48,8 @@ export default function LearnPage() {
   const [typingSpeaker, setTypingSpeaker] = useState('')
   const [error, setError] = useState('')
   const [showMembers, setShowMembers] = useState(false)
+  const [membersPlacement, setMembersPlacement] = useState('down')
+  const sendingRef = useRef(false)
   const [showToolbox, setShowToolbox] = useState(false)
   const [suggestedToolkits, setSuggestedToolkits] = useState([])
   const [showSearch, setShowSearch] = useState(false)
@@ -143,7 +145,8 @@ export default function LearnPage() {
 
   async function sendMessage(value = draft) {
     const message = String(value || '').trim()
-    if (!message || sending) return
+    if (!message || sendingRef.current) return
+    sendingRef.current = true
     const reply = replyTo
     const contextMessage = reply ? 'Replying to ' + reply.speaker + ': ' + reply.text.slice(0, 180) + '\n' + message : message
     const userMessage = { id: `user-${Date.now()}`, speaker: 'You', text: message.slice(0, 2000), time: Date.now(), replyTo: reply ? { speaker: reply.speaker, text: reply.text.slice(0, 180) } : null, reactions: [] }
@@ -173,7 +176,8 @@ export default function LearnPage() {
     } finally {
       setTypingSpeaker('')
       setSending(false)
-      inputRef.current?.focus()
+      sendingRef.current = false
+      requestAnimationFrame(() => inputRef.current?.focus())
     }
   }
 
@@ -212,7 +216,7 @@ export default function LearnPage() {
 
   return (
     <main className="dgs-wa-shell" style={{ height: 'calc(var(--dgs-chat-visible-height, 100dvh) - var(--dgs-chat-nav-space, 66px) - env(safe-area-inset-bottom))', minHeight: 0, overflow: 'hidden', background: '#08111f', color: '#e5edf8', paddingBottom: 0, boxSizing: 'border-box', display: 'grid', gridTemplateColumns: 'minmax(270px, 320px) minmax(0, 1fr)' }}>
-      <style>{".dgs-wa-shell{border:1px solid #26394e}.dgs-wa-sidebar{min-width:0;min-height:0;display:flex;flex-direction:column;background:#0b1929;border-right:1px solid #26394e}.dgs-wa-sidebar-top{padding:18px 16px 14px;border-bottom:1px solid #26394e}.dgs-wa-search{width:100%;box-sizing:border-box;border:1px solid #30465e;border-radius:9px;background:#14263a;color:#e5edf8;padding:10px 12px;outline:none;font-size:12px}.dgs-wa-filter{border:0;border-radius:999px;background:#18352e;color:#9fe3d4;padding:6px 11px;font-size:10px;font-weight:750}.dgs-wa-chat-row{display:flex;gap:11px;align-items:center;width:100%;border:0;border-bottom:1px solid #203247;background:#102b35;color:#e5edf8;padding:13px 14px;text-align:left;cursor:pointer}.dgs-wa-chat-row:hover{background:#153747}.dgs-wa-conversation{min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden}.dgs-wa-members-popover{position:absolute;top:calc(100% + 9px);left:0;z-index:70;width:min(390px,calc(100vw - 32px));max-height:min(70vh,480px);overflow:hidden;border:1px solid #36506a;border-radius:14px;background:#0d1b2b;box-shadow:0 18px 48px rgba(0,0,0,.48)}.dgs-wa-members-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:10px;max-height:min(60vh,390px);overflow-y:auto}@media(max-width:760px){.dgs-wa-shell{display:flex!important;flex-direction:column;border:0}.dgs-wa-sidebar{display:none}.dgs-wa-conversation{flex:1}.dgs-wa-members-popover{left:auto;right:0;width:min(360px,calc(100vw - 24px))}}@media(max-width:420px){.dgs-wa-members-list{grid-template-columns:1fr}}"}</style>
+      <style>{".dgs-wa-shell{border:1px solid #26394e}.dgs-wa-sidebar{min-width:0;min-height:0;display:flex;flex-direction:column;background:#0b1929;border-right:1px solid #26394e}.dgs-wa-sidebar-top{padding:18px 16px 14px;border-bottom:1px solid #26394e}.dgs-wa-search{width:100%;box-sizing:border-box;border:1px solid #30465e;border-radius:9px;background:#14263a;color:#e5edf8;padding:10px 12px;outline:none;font-size:12px}.dgs-wa-filter{border:0;border-radius:999px;background:#18352e;color:#9fe3d4;padding:6px 11px;font-size:10px;font-weight:750}.dgs-wa-chat-row{display:flex;gap:11px;align-items:center;width:100%;border:0;border-bottom:1px solid #203247;background:#102b35;color:#e5edf8;padding:13px 14px;text-align:left;cursor:pointer}.dgs-wa-chat-row:hover{background:#153747}.dgs-wa-conversation{min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden}.dgs-wa-members-popover{position:absolute;top:calc(100% + 7px);left:0;z-index:70;width:min(340px,calc(100vw - 32px));max-height:min(58vh,390px);overflow:hidden;border:1px solid #36506a;border-radius:12px;background:#0d1b2b;box-shadow:0 12px 30px rgba(0,0,0,.34)}.dgs-wa-members-popover.is-up{top:auto;bottom:calc(100% + 7px)}.dgs-wa-members-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:8px;max-height:min(48vh,310px);overflow-y:auto}@media(max-width:760px){.dgs-wa-shell{display:flex!important;flex-direction:column;border:0}.dgs-wa-sidebar{display:none}.dgs-wa-conversation{flex:1}.dgs-wa-members-popover{left:auto;right:0;width:min(360px,calc(100vw - 24px))}}@media(max-width:420px){.dgs-wa-members-list{grid-template-columns:1fr}}"}</style>
       <aside className="dgs-wa-sidebar">
         <div className="dgs-wa-sidebar-top">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 17 }}>
@@ -249,8 +253,8 @@ export default function LearnPage() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 9 }}>
             <button type="button" onClick={() => { setShowSearch(value => !value); setSearch('') }} aria-label="Search messages" style={{ border: '1px solid #30465e', background: '#14263a', color: '#cfe4ff', borderRadius: 9, padding: '7px 10px', fontSize: 14, cursor: 'pointer' }}>⌕</button>
             <div ref={membersPanelRef} style={{ position: 'relative' }}>
-              <button type="button" onClick={() => setShowMembers(value => !value)} aria-label="Toggle community members" aria-expanded={showMembers} aria-controls="dgs-wa-members-panel" style={{ border: '1px solid #30465e', background: showMembers ? '#17483f' : '#14263a', color: '#cfe4ff', borderRadius: 9, padding: '7px 10px', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>👥 {MEMBERS.length} {showMembers ? '▴' : '▾'}</button>
-              {showMembers && <div id="dgs-wa-members-panel" className="dgs-wa-members-popover" role="dialog" aria-label="Community members">
+              <button type="button" onClick={event => { const rect = event.currentTarget.getBoundingClientRect(); setMembersPlacement(window.innerHeight - rect.bottom < 340 && rect.top > 340 ? 'up' : 'down'); setShowMembers(value => !value) }} aria-label="Toggle community members" aria-expanded={showMembers} aria-controls="dgs-wa-members-panel" style={{ border: '1px solid #30465e', background: showMembers ? '#17483f' : '#14263a', color: '#cfe4ff', borderRadius: 9, padding: '7px 10px', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>👥 {MEMBERS.length} {showMembers ? '▴' : '▾'}</button>
+              {showMembers && <div id="dgs-wa-members-panel" className={`dgs-wa-members-popover ${membersPlacement === 'up' ? 'is-up' : ''}`} role="dialog" aria-label="Community members">
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '11px 13px', borderBottom: '1px solid #26394e' }}><div><div style={{ color: '#f1f5f9', fontSize: 12, fontWeight: 850 }}>Community members</div><div style={{ color: '#8198b0', fontSize: 10, marginTop: 2 }}>{MEMBERS.length} AI technology specialists</div></div><button type="button" onClick={() => setShowMembers(false)} aria-label="Close members panel" style={{ border: '1px solid #36506a', background: '#14263a', color: '#dbeafe', borderRadius: 8, width: 28, height: 28, cursor: 'pointer', fontSize: 17, lineHeight: 1 }}>×</button></div>
                 <div className="dgs-wa-members-list">{MEMBERS.map(member => <div key={member.id} style={{ border: '1px solid #29415f', background: '#10233a', borderRadius: 10, padding: '9px' }}><div style={{ fontSize: 11, fontWeight: 850, color: member.color }}>{member.emoji} {member.id}</div><div style={{ fontSize: 10, color: '#8da4be', marginTop: 3 }}>{member.role}</div></div>)}</div>
               </div>}
@@ -265,22 +269,22 @@ export default function LearnPage() {
               <option value="roasting">Playful</option>
             </select>
           </div>
-          {showToolbox && <div style={{ marginTop: 12, border: '1px solid #29415f', background: '#0c1a2b', borderRadius: 13, padding: 11 }}>
+          {showToolbox && <div style={{ marginTop: 8, maxWidth: 520, border: '1px solid #29415f', background: '#0c1a2b', borderRadius: 10, padding: 8 }}>
             <div style={{ fontSize: 11, fontWeight: 850, color: '#bfdbfe', marginBottom: 8 }}>THE TECH TOOLBOX · {TOOLKITS.length} SPECIALIST AREAS</div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>{TOOLKITS.map(item => <span key={item} style={{ border: '1px solid #29415f', background: '#10233a', color: '#cbd5e1', borderRadius: 999, padding: '5px 8px', fontSize: 10 }}>{item}</span>)}</div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, maxHeight: 108, overflowY: 'auto' }}>{TOOLKITS.map(item => <span key={item} style={{ border: '1px solid #29415f', background: '#10233a', color: '#cbd5e1', borderRadius: 999, padding: '5px 8px', fontSize: 10 }}>{item}</span>)}</div>
             <div style={{ color: '#8298b1', fontSize: 9, lineHeight: 1.5, marginTop: 9 }}>{TOOLKIT_NOTE}</div>
           </div>}
         </div>
       </header>
 
-      {suggestedToolkits.length > 0 && <div style={{ width: '100%', maxWidth: 'none', margin: '0 auto', padding: '8px 14px 0' }}>
+      {suggestedToolkits.length > 0 && <div style={{ width: '100%', maxWidth: 560, margin: '0 auto', padding: '6px 12px 0' }}>
         <div style={{ fontSize: 9, color: '#7dd3fc', marginBottom: 5 }}>SPECIALISTS ON THIS TOPIC</div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>{suggestedToolkits.map(item => <span key={item} style={{ border: '1px solid #285477', background: '#102a43', color: '#bfdbfe', borderRadius: 999, padding: '4px 8px', fontSize: 9 }}>{item}</span>)}</div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, maxWidth: 560 }}>{suggestedToolkits.map(item => <span key={item} style={{ border: '1px solid #285477', background: '#102a43', color: '#bfdbfe', borderRadius: 999, padding: '4px 8px', fontSize: 9 }}>{item}</span>)}</div>
       </div>}
       {showSearch && <div style={{ width: '100%', maxWidth: 'none', margin: '0 auto', padding: '9px 14px', background: '#0d1a2b' }}><input autoFocus value={search} onChange={event => setSearch(event.target.value)} placeholder="Search messages…" style={{ width: '100%', background: '#102033', color: '#fff', border: '1px solid #34516f', borderRadius: 10, padding: 10 }} /><div style={{ color: '#8da4be', fontSize: 10, marginTop: 4 }}>{visibleMessages.length} matching messages</div></div>}
       <section aria-live="polite" style={{ width: '100%', maxWidth: 'none', margin: '0 auto', padding: '14px 14px 10px', flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch' }}>
-        {messages.length === 0 && <div style={{ minHeight: '100%', display: 'grid', placeItems: 'center', padding: '28px 12px' }}>
-          <div style={{ maxWidth: 430, textAlign: 'center', border: '1px solid #285044', background: 'linear-gradient(145deg,#102b25,#102033)', borderRadius: 22, padding: '25px 20px' }}>
+        {messages.length === 0 && <div style={{ minHeight: '100%', display: 'grid', placeItems: 'center', padding: '16px 10px' }}>
+          <div style={{ maxWidth: 390, textAlign: 'center', padding: '14px 12px' }}>
             <div style={{ display: 'flex', justifyContent: 'center', gap: 7, fontSize: 25, marginBottom: 13 }}>🌐 ⚡ 🐍 🎨</div>
             <div style={{ fontSize: 19, fontWeight: 900, color: '#effff7' }}>Your tech group is ready</div>
             <p style={{ color: '#a6c4b5', fontSize: 12, lineHeight: 1.7, margin: '9px 0 16px' }}>Send the first message. Relevant AI specialists will join in, discuss ideas and help. Nobody posts messages until you start the conversation.</p>
@@ -294,10 +298,10 @@ export default function LearnPage() {
           const isYou = message.speaker === 'You'
           return <div key={message.id} style={{ display: 'flex', flexDirection: isYou ? 'row-reverse' : 'row', alignItems: 'flex-end', gap: 7, marginBottom: 14, width: '100%', minWidth: 0 }}>
             <div aria-hidden style={{ width: 30, height: 30, flex: '0 0 30px', display: 'grid', placeItems: 'center', borderRadius: 12, background: isYou ? '#1d4ed8' : '#172b43', border: '1px solid #2c4562', fontSize: 16 }}>{isYou ? '🙂' : member?.emoji || '🧑‍💻'}</div>
-            <div style={{ width: 'min(80%, 620px)', minWidth: 0, maxWidth: 'calc(100% - 39px)' }}>
+            <div style={{ width: 'min(72%, 540px)', minWidth: 0, maxWidth: 'calc(100% - 39px)' }}>
               <div style={{ fontSize: 10, fontWeight: 800, color: isYou ? '#93c5fd' : member?.color || '#a5b4fc', margin: '0 5px 5px', textAlign: isYou ? 'right' : 'left' }}>{message.speaker} <span style={{ fontSize: 9, fontWeight: 400, color: '#647b95' }}>{new Date(message.time || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></div>
               {message.replyTo && <div style={{ background: '#0c1a2a', borderLeft: '3px solid #60a5fa', padding: '5px 8px', fontSize: 10, color: '#9eb6d1' }}>↪ {message.replyTo.speaker}: {message.replyTo.text}</div>}
-              <div style={{ background: isYou ? '#075e54' : '#182a3d', border: '1px solid ' + (isYou ? '#0d796b' : '#2b4056'), borderRadius: isYou ? '15px 15px 4px 15px' : '15px 15px 15px 4px', padding: '10px 13px 8px', fontSize: 13, lineHeight: 1.58, color: '#e2e8f0', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{message.text}
+              <div style={{ background: isYou ? '#075e54' : '#182a3d', border: '1px solid ' + (isYou ? '#0d796b' : '#2b4056'), borderRadius: isYou ? '15px 15px 4px 15px' : '15px 15px 15px 4px', padding: '9px 11px 7px', fontSize: 13, lineHeight: 1.58, color: '#e2e8f0', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{message.text}
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 5, marginTop: 6 }}>
                   <button type="button" title="Reply" onClick={() => { setReplyTo(message); inputRef.current?.focus() }} style={msgAction}>↩</button>
                   <button type="button" title="React" onClick={() => setReactionPicker(reactionPicker === message.id ? null : message.id)} style={msgAction}>☺</button>
@@ -322,7 +326,7 @@ export default function LearnPage() {
         </div>}
         <form onSubmit={event => { event.preventDefault(); sendMessage() }} style={{ display: 'flex', alignItems: 'flex-end', gap: 8, background: '#14263a', border: '1px solid #3b526a', borderRadius: 24, padding: '5px 6px 5px 12px', boxShadow: '0 6px 22px rgba(0,0,0,.24)' }}>
           <textarea ref={inputRef} value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); sendMessage() } }} rows={1} maxLength={2000} onFocus={() => setComposerFocused(true)} onBlur={() => setComposerFocused(false)} placeholder="Say something to the tech team…" aria-label="Message the tech community" style={{ flex: 1, minWidth: 0, resize: 'none', maxHeight: 120, border: 0, outline: 0, background: 'transparent', color: '#f8fafc', padding: '9px 4px', font: 'inherit', fontSize: 13, lineHeight: 1.45 }} />
-          <button type="submit" disabled={sending || !draft.trim()} aria-label="Send message" style={{ width: 40, height: 40, flex: '0 0 40px', border: 0, borderRadius: 20, background: sending || !draft.trim() ? '#40546a' : '#0f9d8a', color: '#fff', fontSize: 18, cursor: sending || !draft.trim() ? 'not-allowed' : 'pointer' }}>➤</button>
+          <button type="submit" onPointerDown={event => event.preventDefault()} disabled={sending || !draft.trim()} aria-label="Send message" style={{ width: 40, height: 40, flex: '0 0 40px', border: 0, borderRadius: 20, background: sending || !draft.trim() ? '#40546a' : '#0f9d8a', color: '#fff', fontSize: 18, cursor: sending || !draft.trim() ? 'not-allowed' : 'pointer' }}>➤</button>
         </form>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 10, padding: '3px 3px 0' }}>
           <button type="button" onClick={clearChat} style={{ border: 0, background: 'transparent', color: '#71869d', fontSize: 10, cursor: 'pointer' }}>Reset conversation</button>
