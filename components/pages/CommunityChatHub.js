@@ -14,7 +14,7 @@ export default function CommunityChatHub({onBack}) {
  const [createOpen,setCreateOpen]=useState(false),[groupName,setGroupName]=useState(''),[description,setDescription]=useState(''),[visibility,setVisibility]=useState('private')
  const [inviteName,setInviteName]=useState(''),[showMembers,setShowMembers]=useState(false),[replyTo,setReplyTo]=useState(null)
  const [typingPeers,setTypingPeers]=useState([]),[recording,setRecording]=useState(false)
- const recorderRef=useRef(null),recordingStreamRef=useRef(null),recordedChunksRef=useRef([]),typingTimerRef=useRef(null)
+ const recorderRef=useRef(null),recordingStreamRef=useRef(null),recordedChunksRef=useRef([]),typingTimerRef=useRef(null),recordingTargetRef=useRef(null)
 
  const refreshPeople=useCallback(async(q='')=>{
   const [d,i]=await Promise.all([post('/community/chat/directory',{query:q}),post('/community/inbox',{})])
@@ -99,15 +99,20 @@ export default function CommunityChatHub({onBack}) {
    const uploaded=await post('/community/media/upload',{file_b64:encoded,mime_type:mime})
    if(uploaded?.ok===false)throw new Error(uploaded.error||'Voice note upload failed.')
    const payload={text:'',media_path:uploaded.media_path,media_type:'audio'}
-   const sent=person?await post('/community/messages/send',{peer_username:person.username,...payload}):await post('/community/chat/groups/send',{group_id:group.id,...payload})
+   const target=recordingTargetRef.current
+   if(!target)throw new Error('Choose a conversation before recording a voice note.')
+   const sent=target.type==='person'?await post('/community/messages/send',{peer_username:target.username,...payload}):await post('/community/chat/groups/send',{group_id:target.id,...payload})
    if(sent?.ok===false)throw new Error(sent.error||'Voice note could not be sent.')
-   const refreshed=person?await post('/community/messages/list',{peer_username:person.username}):await post('/community/chat/groups/messages',{group_id:group.id})
-   if(refreshed?.ok!==false)setMessages(refreshed.messages||[])
+   const refreshed=target.type==='person'?await post('/community/messages/list',{peer_username:target.username}):await post('/community/chat/groups/messages',{group_id:target.id})
+   if(refreshed?.ok!==false&&((target.type==='person'&&person?.username===target.username)||(target.type==='group'&&group?.id===target.id)))setMessages(refreshed.messages||[])
+   recordingTargetRef.current=null
   }catch(e){setError(e.message||'Voice note could not be sent.')}finally{setLoading(false)}
  }
  async function startVoiceNote(){
   if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){setError('Voice recording is not supported by this browser.');return}
   try{
+   if(!person&&!group){setError('Open a private chat or group before recording.');return}
+   recordingTargetRef.current=person?{type:'person',username:person.username}:{type:'group',id:group.id}
    const stream=await navigator.mediaDevices.getUserMedia({audio:true})
    recordingStreamRef.current=stream;recordedChunksRef.current=[]
    const candidates=['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg']
@@ -118,7 +123,7 @@ export default function CommunityChatHub({onBack}) {
    recorder.onerror=()=>setError('The voice recording stopped unexpectedly.')
    recorder.onstop=()=>{const blob=new Blob(recordedChunksRef.current,{type:recorder.mimeType||mime||'audio/webm'});recordedChunksRef.current=[];recordingStreamRef.current?.getTracks().forEach(track=>track.stop());recordingStreamRef.current=null;sendVoiceBlob(blob)}
    recorder.start();setRecording(true);setError('')
-  }catch(e){setError(e.name==='NotAllowedError'?'Allow microphone access to record a voice note.':'Could not start voice recording.');recordingStreamRef.current?.getTracks().forEach(track=>track.stop());recordingStreamRef.current=null}
+  }catch(e){recordingTargetRef.current=null;setError(e.name==='NotAllowedError'?'Allow microphone access to record a voice note.':'Could not start voice recording.');recordingStreamRef.current?.getTracks().forEach(track=>track.stop());recordingStreamRef.current=null}
  }
  function stopVoiceNote(){
   const recorder=recorderRef.current
