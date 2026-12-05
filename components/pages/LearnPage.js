@@ -75,12 +75,25 @@ export default function LearnPage() {
   }
 
   useEffect(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(storageKey) || 'null')
-      setMessages(Array.isArray(saved) && saved.length ? saved : welcomeMessages())
-    } catch {
-      setMessages(welcomeMessages())
+    let active = true
+    async function loadConversation() {
+      let localMessages = []
+      try {
+        const saved = JSON.parse(localStorage.getItem(storageKey) || 'null')
+        if (Array.isArray(saved)) localMessages = saved
+      } catch {}
+      try {
+        const result = await post('/community/tech-chat/history', { history: localMessages.slice(-100) })
+        const serverMessages = result?.messages || result?.data?.messages
+        if (active && Array.isArray(serverMessages) && serverMessages.length) {
+          setMessages(serverMessages)
+          return
+        }
+      } catch {}
+      if (active) setMessages(localMessages.length ? localMessages : welcomeMessages())
     }
+    loadConversation()
+    return () => { active = false }
   }, [storageKey])
 
   useEffect(() => {
@@ -122,12 +135,19 @@ export default function LearnPage() {
     }
   }
 
-  function clearChat() {
+  async function clearChat() {
+    if (typeof window !== 'undefined' && !window.confirm('Clear this account’s Tech Community conversation on all devices?')) return
     const fresh = welcomeMessages()
     setMessages(fresh)
     setError('')
     setSuggestedToolkits([])
     try { localStorage.setItem(storageKey, JSON.stringify(fresh)) } catch {}
+    try {
+      const result = await post('/community/tech-chat/history/clear', {})
+      if (result?.ok === false) throw new Error(result?.error || 'Could not clear the cloud conversation.')
+    } catch {
+      setError('The conversation was cleared on this device, but cloud history could not be cleared.')
+    }
   }
 
   function memberFor(name) {
