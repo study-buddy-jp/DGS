@@ -83,7 +83,7 @@ export default function LearnPage() {
         if (Array.isArray(saved)) localMessages = saved
       } catch {}
       try {
-        const result = await post('/community/tech-chat/history', {})
+        const result = await post('/community/tech-chat/history', { history: localMessages.slice(-100) })
         const serverMessages = result?.messages || result?.data?.messages
         if (active && Array.isArray(serverMessages) && serverMessages.length) {
           setMessages(serverMessages)
