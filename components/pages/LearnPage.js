@@ -43,7 +43,7 @@ export default function LearnPage() {
   const [messages, setMessages] = useState([])
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
-  const [tone, setTone] = useState('balanced')
+  const [tone, setTone] = useState('adaptive')
   const [typingSpeaker, setTypingSpeaker] = useState('')
   const [error, setError] = useState('')
   const [showMembers, setShowMembers] = useState(false)
@@ -68,7 +68,10 @@ export default function LearnPage() {
   }
 
   useEffect(() => {
-    try { setTone(localStorage.getItem('dgs_tech_chat_tone') || 'balanced') } catch {}
+    try {
+      const savedTone = localStorage.getItem('dgs_tech_chat_tone')
+      setTone(!savedTone || savedTone === 'balanced' ? 'adaptive' : savedTone)
+    } catch {}
   }, [])
 
   useEffect(() => {
@@ -123,11 +126,8 @@ export default function LearnPage() {
         text: String(reply.text || '').slice(0, 1400),
         time: Date.now() + index,
       })).filter(item => item.text)
-      for (const reply of next) {
-        setTypingSpeaker(reply.speaker)
-        await new Promise(resolve => setTimeout(resolve, 650 + Math.min(reply.text.length * 3, 950)))
-        setMessages(current => [...current, reply])
-      }
+      // Replies arrive as one completed model response; do not fake per-speaker typing delays.
+      setMessages(current => [...current, ...next])
       setTypingSpeaker('')
     } catch (err) {
       setTypingSpeaker('')
@@ -187,14 +187,14 @@ export default function LearnPage() {
             <button type="button" onClick={() => setShowToolbox(value => !value)} aria-label="Show technology toolkits" style={{ border: '1px solid #29415f', background: '#10233a', color: '#cfe4ff', borderRadius: 12, padding: '9px 11px', fontSize: 12, cursor: 'pointer' }}>🧰</button>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
-            <label htmlFor="dgs-chat-tone" style={{ color: '#b8d8cb', fontSize: 11, fontWeight: 800 }}>CHAT TONE</label>
+            <label htmlFor="dgs-chat-tone" style={{ color: '#b8d8cb', fontSize: 11, fontWeight: 800 }}>CONVERSATION STYLE</label>
             <select id="dgs-chat-tone" value={tone} onChange={event => { setTone(event.target.value); try { localStorage.setItem('dgs_tech_chat_tone', event.target.value) } catch {} }} style={{ background: '#102b25', color: '#e5fff4', border: '1px solid #28634d', borderRadius: 10, padding: '8px 11px', fontSize: 12, outline: 'none' }}>
-              <option value="balanced">Balanced · Helpful with light banter</option>
-              <option value="professional">Serious · Professional</option>
-              <option value="friendly">Friendly · Relaxed</option>
-              <option value="roasting">Roasting · Playful but helpful</option>
+              <option value="adaptive">Adaptive · Follows the conversation</option>
+              <option value="professional">Professional · Keep it serious</option>
+              <option value="friendly">Friendly · Keep it relaxed</option>
+              <option value="roasting">Playful · More tech banter</option>
             </select>
-            <span style={{ color: '#779b8a', fontSize: 10 }}>Changes how the whole team speaks.</span>
+            <span style={{ color: '#779b8a', fontSize: 10 }}>Adaptive is automatic; other choices are optional overrides.</span>
           </div>
           {showMembers && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))', gap: 8, marginTop: 13, maxHeight: 250, overflowY: 'auto' }}>
             {MEMBERS.map(member => <div key={member.id} style={{ border: '1px solid #29415f', background: '#10233a', borderRadius: 12, padding: '9px 10px' }}>
