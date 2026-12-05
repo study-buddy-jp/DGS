@@ -81,7 +81,7 @@ export default function CommunityChatHub({onBack}) {
    const encoded=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||'').split(',')[1]||'');reader.onerror=()=>reject(new Error('Could not read this file.'));reader.readAsDataURL(file)})
    const uploaded=await post('/community/media/upload',{file_b64:encoded,mime_type:file.type})
    if(uploaded?.ok===false)throw new Error(uploaded.error||'Upload failed.')
-   const payload={text:draft.trim()||('Shared a '+uploaded.media_type),media_url:uploaded.url,media_type:uploaded.media_type}
+   const payload={text:draft.trim()||('Shared a '+uploaded.media_type),media_path:uploaded.media_path,media_type:uploaded.media_type}
    const sent=person?await post('/community/messages/send',{peer_username:person.username,...payload}):await post('/community/chat/groups/send',{group_id:group.id,...payload})
    if(sent?.ok===false)throw new Error(sent.error||'Attachment could not be sent.')
    setDraft('')
@@ -98,7 +98,7 @@ export default function CommunityChatHub({onBack}) {
    const encoded=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||'').split(',')[1]||'');reader.onerror=()=>reject(new Error('Could not read the voice note.'));reader.readAsDataURL(blob)})
    const uploaded=await post('/community/media/upload',{file_b64:encoded,mime_type:mime})
    if(uploaded?.ok===false)throw new Error(uploaded.error||'Voice note upload failed.')
-   const payload={text:'',media_url:uploaded.url,media_type:'audio'}
+   const payload={text:'',media_path:uploaded.media_path,media_type:'audio'}
    const sent=person?await post('/community/messages/send',{peer_username:person.username,...payload}):await post('/community/chat/groups/send',{group_id:group.id,...payload})
    if(sent?.ok===false)throw new Error(sent.error||'Voice note could not be sent.')
    const refreshed=person?await post('/community/messages/list',{peer_username:person.username}):await post('/community/chat/groups/messages',{group_id:group.id})
