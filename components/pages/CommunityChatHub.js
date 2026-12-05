@@ -240,11 +240,12 @@ export default function CommunityChatHub({onBack}) {
   if(result?.ok===false){setGroupCallError(result.error||'Could not start the group call.');return}
   setGroupCall({...result.call,group});await connectGroupRoom(result.call,group)
  }
- async function joinGroupCall(){if(groupCall&&group)await connectGroupRoom(groupCall,group)}
+ async function joinGroupCall(){const target=groupCall?.group||group;if(groupCall&&target)await connectGroupRoom(groupCall,target)}
  async function leaveGroupCall(){
   const room=groupRoomRef.current;groupRoomRef.current=null
   try{room?.disconnect()}catch{}
-  if(groupCall?.call_id&&group?.id)await post('/community/group-calls/end',{group_id:group.id,call_id:groupCall.call_id}).catch(()=>{})
+  const target=groupCall?.group||group
+  if(groupCall?.call_id&&target?.id)await post('/community/group-calls/end',{group_id:target.id,call_id:groupCall.call_id}).catch(()=>{})
   setGroupCall(null);setGroupCallPhase('idle');setGroupCallError('');setGroupMuted(false);setGroupCameraEnabled(false)
  }
  async function ignoreGroupCall(){ignoredGroupCallRef.current=groupCall?.call_id||'';setGroupCall(null);setGroupCallPhase('idle');setGroupCallError('')}
@@ -298,7 +299,7 @@ export default function CommunityChatHub({onBack}) {
  }
  useEffect(()=>{if(!activeCall||activeCall.status!=='accepted'||callPhase!=='outgoing'||!activeCall.is_caller)return;connectCall(activeCall,true)},[activeCall?.id,activeCall?.status,callPhase])
  useEffect(()=>{const id=window.setInterval(async()=>{try{const result=await post('/community/calls/current',{});const call=result.call;if(!call){if(activeCall&&['ended','declined','missed','cancelled'].includes(activeCall.status))cleanupCall();return}if(call.status==='ringing'&&!call.is_caller&&!activeCall){setActiveCall(call);setCallPhase('incoming')}else if(activeCall?.id===call.id&&call.status!==activeCall.status){setActiveCall(call);if(call.status==='accepted'&&call.is_caller)setCallPhase('outgoing');if(['ended','declined','missed','cancelled'].includes(call.status)){setCallError(call.status==='missed'?'Missed call.':call.status==='declined'?'Call declined.':'Call ended.');cleanupCall()}}}catch{}},1800);return()=>window.clearInterval(id)},[activeCall?.id,activeCall?.status])
- useEffect(()=>{if(!group||!group.id)return;const id=window.setInterval(async()=>{try{const result=await post('/community/group-calls/current',{group_id:group.id});const incoming=result.call;if(!incoming)return;if(['ringing','accepted'].includes(incoming.status)&&incoming.call_id!==ignoredGroupCallRef.current&&!groupCall){setGroupCall({...incoming,group});setGroupCallPhase('incoming')}else if(groupCall?.call_id===incoming.call_id&&incoming.status==='ended'){groupRoomRef.current?.disconnect();groupRoomRef.current=null;setGroupCall(null);setGroupCallPhase('idle')}}catch{}},2500);return()=>window.clearInterval(id)},[group?.id,groupCall?.call_id,groupCall?.status])
+ useEffect(()=>{const id=window.setInterval(async()=>{try{const result=await post('/community/group-calls/incoming',{});const calls=result.calls||[];const incoming=calls.find(item=>item.call_id!==ignoredGroupCallRef.current);if(incoming&&!groupCall){setGroupCall(incoming);setGroupCallPhase('incoming')}else if(groupCall&&!calls.some(item=>item.call_id===groupCall.call_id)){groupRoomRef.current?.disconnect();groupRoomRef.current=null;setGroupCall(null);setGroupCallPhase('idle')}}catch{}},2200);return()=>window.clearInterval(id)},[groupCall?.call_id,groupCall?.status])
  const title=group?.name||person?.display_name||'Choose a conversation'
  return <main style={{height:'calc(100dvh - 66px - env(safe-area-inset-bottom))',minHeight:0,display:'flex',flexDirection:'column',background:'#08111f',color:'#e5edf8',overflow:'hidden'}}>
   <header style={{padding:12,display:'flex',alignItems:'center',gap:10,borderBottom:'1px solid #26394e',background:'#0b1929'}}>
