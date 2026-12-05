@@ -17,7 +17,9 @@ export default function CommunityChatHub({onBack}) {
  const swipeRef=useRef(null),composerRef=useRef(null)
  const [notifications,setNotifications]=useState([]),[unreadCount,setUnreadCount]=useState(0),[notificationsOpen,setNotificationsOpen]=useState(false),[notificationOffset,setNotificationOffset]=useState(0),[notificationsHasMore,setNotificationsHasMore]=useState(false),[notificationLoadingMore,setNotificationLoadingMore]=useState(false)
  const [reportTarget,setReportTarget]=useState(null),[reportReason,setReportReason]=useState(''),[reporting,setReporting]=useState(false)
+ const [activeCall,setActiveCall]=useState(null),[callPhase,setCallPhase]=useState('idle'),[callError,setCallError]=useState(''),[localStream,setLocalStream]=useState(null),[remoteStream,setRemoteStream]=useState(null),[pushEnabled,setPushEnabled]=useState(false)
  const recorderRef=useRef(null),recordingStreamRef=useRef(null),recordedChunksRef=useRef([]),typingTimerRef=useRef(null),recordingTargetRef=useRef(null),notificationLoadingMoreRef=useRef(false)
+ const peerConnectionRef=useRef(null),callSetupRef=useRef(''),processedSignalsRef=useRef(new Set()),localVideoRef=useRef(null),remoteVideoRef=useRef(null)
 
  const refreshPeople=useCallback(async(q='')=>{
   const [d,i]=await Promise.all([post('/community/chat/directory',{query:q}),post('/community/inbox',{})])
@@ -71,7 +73,7 @@ export default function CommunityChatHub({onBack}) {
   if(m?.ok!==false)setMessages(m.messages||[])
   if(t?.ok!==false)setTypingPeers(person?(t.typing?['Someone']:[]):(t.typing||[]))
  }catch{}},2200);return()=>window.clearInterval(id)},[person,group])
- useEffect(()=>()=>{if(typingTimerRef.current)window.clearTimeout(typingTimerRef.current);if(recorderRef.current&&recorderRef.current.state!=='inactive'){recorderRef.current.onstop=null;recorderRef.current.stop()}recordingStreamRef.current?.getTracks().forEach(track=>track.stop());recordingTargetRef.current=null},[])
+ useEffect(()=>()=>{if(typingTimerRef.current)window.clearTimeout(typingTimerRef.current);if(recorderRef.current&&recorderRef.current.state!=='inactive'){recorderRef.current.onstop=null;recorderRef.current.stop()}recordingStreamRef.current?.getTracks().forEach(track=>track.stop());recordingTargetRef.current=null;peerConnectionRef.current?.close();localStream?.getTracks().forEach(track=>track.stop())},[localStream])
 
  async function send(){
   const text=draft.trim()
@@ -213,11 +215,58 @@ export default function CommunityChatHub({onBack}) {
  useEffect(()=>{if(!notificationsOpen&&!reportTarget&&!createOpen)return;const onKeyDown=event=>{if(event.key!=='Escape')return;if(reportTarget)setReportTarget(null);else if(createOpen)setCreateOpen(false);else setNotificationsOpen(false)};window.addEventListener('keydown',onKeyDown);return()=>window.removeEventListener('keydown',onKeyDown)},[notificationsOpen,reportTarget,createOpen])
  async function block(p){if(!window.confirm('Block @'+p.username+'? Neither of you will be able to message the other.'))return;const r=await post('/community/chat/block',{username:p.username});if(r?.ok===false)setError(r.error||'Could not block member.');else{setNotice('Member blocked.');setPerson(null);setMessages([]);refreshPeople()}}
 
+ async function cleanupCall(){peerConnectionRef.current?.close();peerConnectionRef.current=null;localStream?.getTracks().forEach(track=>track.stop());setLocalStream(null);setRemoteStream(null);setActiveCall(null);setCallPhase('idle');setCallError('');callSetupRef.current='';processedSignalsRef.current.clear()}
+ async function connectCall(call,isCaller){
+  if(!call?.id||callSetupRef.current===call.id)return
+  callSetupRef.current=call.id;setCallError('');setCallPhase('connecting')
+  try{
+   const meta=await post('/community/calls/token',{call_id:call.id})
+   if(meta?.ok===false)throw new Error(meta.error||'Could not prepare the call.')
+   const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:call.call_type==='video'})
+   const pc=new RTCPeerConnection({iceServers:meta.ice_servers||[{urls:'stun:stun.l.google.com:19302'}]})
+   peerConnectionRef.current=pc;setLocalStream(stream)
+   stream.getTracks().forEach(track=>pc.addTrack(track,stream))
+   pc.ontrack=event=>{const incoming=event.streams?.[0];if(incoming)setRemoteStream(incoming)}
+   pc.onicecandidate=event=>{if(event.candidate)post('/community/calls/signal',{call_id:call.id,type:'ice',payload:event.candidate.toJSON()}).catch(()=>{})}
+   pc.onconnectionstatechange=()=>{if(['failed','disconnected'].includes(pc.connectionState))setCallError('Connection interrupted. Check your network and try again.')}
+   if(isCaller){const offer=await pc.createOffer();await pc.setLocalDescription(offer);await post('/community/calls/signal',{call_id:call.id,type:'offer',payload:offer})}
+   setCallPhase('connecting')
+  }catch(e){setCallError(e.message||'Could not start the call.');callSetupRef.current=''}
+ }
+ async function startCall(callType){
+  if(!person)return
+  if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection){setCallError('Voice and video calls are not supported by this browser.');return}
+  setCallError('');setCallPhase('outgoing')
+  const result=await post('/community/calls/start',{peer_username:person.username,call_type:callType})
+  if(result?.ok===false){setCallPhase('idle');setCallError(result.error||'Could not start the call.');return}
+  setActiveCall(result.call);setCallPhase('outgoing')
+ }
+ async function answerCall(){if(!activeCall)return;const result=await post('/community/calls/respond',{call_id:activeCall.id,decision:'accept'});if(result?.ok===false){setCallError(result.error||'Could not accept this call.');return}const accepted={...activeCall,status:'accepted',is_caller:false};setActiveCall(accepted);await connectCall(accepted,false)}
+ async function declineCall(){if(activeCall)await post('/community/calls/respond',{call_id:activeCall.id,decision:'decline'});await cleanupCall()}
+ async function hangupCall(){if(activeCall)await post('/community/calls/end',{call_id:activeCall.id});await cleanupCall()}
+ async function enablePush(){
+  try{
+   if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))throw new Error('This browser does not support background notifications.')
+   const permission=await Notification.requestPermission();if(permission!=='granted')throw new Error('Allow notifications in your browser settings to receive calls in the background.')
+   const registration=await navigator.serviceWorker.register('/sw.js')
+   const config=await post('/community/push/config',{});if(!config.public_key)throw new Error('Background notifications are not configured on the DGS server yet.')
+   const key=Uint8Array.from(atob(config.public_key.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))
+   const subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key})
+   const saved=await post('/community/push/subscribe',{subscription:subscription.toJSON()});if(saved?.ok===false)throw new Error(saved.error||'Could not enable notifications.')
+   setPushEnabled(true);setNotice('Background message and call alerts are enabled on this device.')
+  }catch(e){setCallError(e.message||'Could not enable notifications.')}
+ }
+ useEffect(()=>{if(!activeCall||activeCall.status!=='accepted'||callPhase!=='outgoing'||!activeCall.is_caller)return;connectCall(activeCall,true)},[activeCall?.id,activeCall?.status,callPhase])
+ useEffect(()=>{if(!activeCall||activeCall.status!=='accepted'||!peerConnectionRef.current)return;let alive=true;const poll=async()=>{try{const result=await post('/community/calls/signal/poll',{call_id:activeCall.id,since:0});for(const signal of result.signals||[]){const key=JSON.stringify([signal.type,signal.payload,signal.ts]);if(processedSignalsRef.current.has(key))continue;processedSignalsRef.current.add(key);const pc=peerConnectionRef.current;if(!pc)continue;if(signal.type==='offer'&&!activeCall.is_caller){await pc.setRemoteDescription(new RTCSessionDescription(signal.payload));const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await post('/community/calls/signal',{call_id:activeCall.id,type:'answer',payload:answer});setCallPhase('connected')}else if(signal.type==='answer'&&activeCall.is_caller){await pc.setRemoteDescription(new RTCSessionDescription(signal.payload));setCallPhase('connected')}else if(signal.type==='ice'&&signal.payload){try{await pc.addIceCandidate(new RTCIceCandidate(signal.payload))}catch{}}}}catch{}};const id=window.setInterval(()=>{if(alive)poll()},900);poll();return()=>{alive=false;window.clearInterval(id)}},[activeCall?.id,activeCall?.status,callPhase])
+ useEffect(()=>{const id=window.setInterval(async()=>{try{const result=await post('/community/calls/current',{});const call=result.call;if(!call){if(activeCall&&['ended','declined','missed','cancelled'].includes(activeCall.status))cleanupCall();return}if(call.status==='ringing'&&!call.is_caller&&!activeCall){setActiveCall(call);setCallPhase('incoming')}else if(activeCall?.id===call.id&&call.status!==activeCall.status){setActiveCall(call);if(call.status==='accepted'&&call.is_caller)setCallPhase('outgoing');if(['ended','declined','missed','cancelled'].includes(call.status)){setCallError(call.status==='missed'?'Missed call.':call.status==='declined'?'Call declined.':'Call ended.');cleanupCall()}}}catch{}},1800);return()=>window.clearInterval(id)},[activeCall?.id,activeCall?.status])
+ useEffect(()=>{if(localVideoRef.current&&localStream)localVideoRef.current.srcObject=localStream},[localStream])
+ useEffect(()=>{if(remoteVideoRef.current&&remoteStream)remoteVideoRef.current.srcObject=remoteStream},[remoteStream])
+
  const title=group?.name||person?.display_name||'Choose a conversation'
  return <main style={{height:'calc(100dvh - 66px - env(safe-area-inset-bottom))',minHeight:0,display:'flex',flexDirection:'column',background:'#08111f',color:'#e5edf8',overflow:'hidden'}}>
   <header style={{padding:12,display:'flex',alignItems:'center',gap:10,borderBottom:'1px solid #26394e',background:'#0b1929'}}>
    <button onClick={onBack} style={btn}>← AI Team</button><div style={{flex:1,minWidth:0}}><b style={{fontSize:15}}>DGS Community</b><div style={{fontSize:10,color:'#91a8c0'}}>People and AI specialists, together</div></div>
-   <div style={{position:'relative'}}><button type="button" onClick={()=>setNotificationsOpen(v=>!v)} aria-label="Notifications" aria-haspopup="dialog" aria-expanded={notificationsOpen} style={{...btn,position:'relative',fontSize:15}}>♢{unreadCount>0&&<span style={{position:'absolute',top:-6,right:-6,minWidth:17,height:17,borderRadius:20,background:'#dc2626',color:'#fff',fontSize:9,display:'grid',placeItems:'center',padding:'0 3px'}}>{unreadCount>99?'99+':unreadCount}</span>}</button>
+   <div style={{position:'relative'}}><button type="button" onClick={enablePush} title={pushEnabled?"Background alerts enabled":"Enable background message and call alerts"} aria-label="Enable background notifications" style={{...btn,fontSize:11}}>🔔</button><button type="button" onClick={()=>setNotificationsOpen(v=>!v)} aria-label="Notifications" aria-haspopup="dialog" aria-expanded={notificationsOpen} style={{...btn,position:'relative',fontSize:15}}>♢{unreadCount>0&&<span style={{position:'absolute',top:-6,right:-6,minWidth:17,height:17,borderRadius:20,background:'#dc2626',color:'#fff',fontSize:9,display:'grid',placeItems:'center',padding:'0 3px'}}>{unreadCount>99?'99+':unreadCount}</span>}</button>
     {notificationsOpen&&<div role="dialog" aria-label="Notifications" style={{position:'absolute',zIndex:30,top:42,right:0,width:'min(340px,88vw)',maxHeight:'min(65vh,480px)',overflowY:'auto',background:'#0d1b2b',border:'1px solid #36506e',borderRadius:12,boxShadow:'0 14px 35px #0008',padding:10}}>
      <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8,marginBottom:8}}><b style={{fontSize:12}}>Notifications</b><button onClick={markAllNotificationsRead} disabled={!unreadCount} style={tiny}>Mark all read</button></div>
      {!notifications.length&&<div style={{fontSize:11,color:'#8298b1',padding:12,textAlign:'center'}}>You're all caught up.</div>}
@@ -230,7 +279,7 @@ export default function CommunityChatHub({onBack}) {
    <button onClick={()=>setTab('groups')} style={{...btn,flex:1,background:tab==='groups'?'#174b62':'#10243a'}}>Groups{invites.length?' · '+invites.length:''}</button>
   </div>
   {(error||notice)&&<div role="status" style={{padding:8,background:error?'#421f2a':'#12382f',color:error?'#fecaca':'#a7f3d0',fontSize:11}}>{error||notice}<button onClick={()=>{setError('');setNotice('')}} style={{float:'right',border:0,background:'transparent',color:'inherit'}}>×</button></div>}
-  <div className="dgs-community-layout" style={{flex:1,minHeight:0,display:'grid',gridTemplateColumns:'minmax(220px,310px) minmax(0,1fr)'}}>
+  <div className={"dgs-community-layout"+(person?" has-private-chat":"")} style={{flex:1,minHeight:0,display:'grid',gridTemplateColumns:'minmax(220px,310px) minmax(0,1fr)'}}>
    <aside style={{minHeight:0,overflowY:'auto',borderRight:'1px solid #26394e',background:'#0b1929',padding:12}}>
     {tab==='people'?<>
      <input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Find DGS members…" style={field}/>
@@ -247,8 +296,8 @@ export default function CommunityChatHub({onBack}) {
    </aside>
    <section style={{minWidth:0,minHeight:0,display:'flex',flexDirection:'column',background:'#081522'}}>
     {(person||group)?<>
-     <div style={{padding:10,borderBottom:'1px solid #26394e',display:'flex',alignItems:'center',gap:8}}><Avatar name={title}/><div style={{flex:1,minWidth:0}}><b style={{fontSize:13}}>{title}</b><div style={{fontSize:10,color:'#8ba4bd'}}>{group?(group.member_count||groupMembers.length)+' members · '+group.visibility+' group':'@'+person.username}</div></div>
-      {person&&<><button onClick={()=>report('member',person.username)} style={btn}>Report</button><button onClick={()=>block(person)} style={btn}>Block</button></>}
+     <div style={{padding:10,borderBottom:'1px solid #26394e',display:'flex',alignItems:'center',gap:8}}>{person&&<button type="button" onClick={()=>{setPerson(null);setMessages([]);setDraft('')}} style={btn} aria-label="Back to chats">← Chats</button>}<Avatar name={title}/><div style={{flex:1,minWidth:0}}><b style={{fontSize:13}}>{title}</b><div style={{fontSize:10,color:'#8ba4bd'}}>{group?(group.member_count||groupMembers.length)+' members · '+group.visibility+' group':'@'+person.username}</div></div>
+      {person&&<><button type="button" onClick={()=>startCall('voice')} style={btn} aria-label="Start voice call">☎ Voice</button><button type="button" onClick={()=>startCall('video')} style={btn} aria-label="Start video call">▣ Video</button><button onClick={()=>report('member',person.username)} style={btn}>Report</button><button onClick={()=>block(person)} style={btn}>Block</button></>}
       {group&&<><button onClick={()=>setShowMembers(v=>!v)} style={btn}>Members</button><button onClick={()=>report('group')} style={btn}>Report</button></>}
      </div>
      {group&&showMembers&&<div style={{padding:9,borderBottom:'1px solid #26394e',maxHeight:170,overflowY:'auto'}}>
@@ -280,6 +329,7 @@ export default function CommunityChatHub({onBack}) {
     </>:<div style={{flex:1,display:'grid',placeItems:'center',padding:24,textAlign:'center',color:'#8298b1'}}><div><div style={{fontSize:38}}>💬</div><b style={{display:'block',color:'#dbeafe',margin:8}}>Your DGS conversations</b><span style={{fontSize:12}}>Choose a member or group, or create a group.</span></div></div>}
    </section>
   </div>
+  {callPhase!=='idle'&&activeCall&&<div role="dialog" aria-modal="true" aria-label="Voice and video call" style={{position:'fixed',inset:0,zIndex:120,background:'#020817ee',display:'grid',placeItems:'center',padding:16}}><section style={{width:'min(560px,100%)',background:'#0d1b2b',border:'1px solid #36506e',borderRadius:18,padding:18,boxShadow:'0 24px 70px #000b',textAlign:'center'}}><div style={{fontSize:12,color:'#8ba4bd',marginBottom:8}}>{activeCall.call_type==='video'?'Incoming video call':'Incoming voice call'}</div><div style={{fontSize:20,fontWeight:850}}>{activeCall.peer?.display_name||person?.display_name||'DGS member'}</div><div style={{fontSize:11,color:'#9bb3ca',margin:'8px 0 16px'}}>{callPhase==='incoming'?'Calling you…':callPhase==='outgoing'?'Calling…':callPhase==='connected'?'Connected':'Connecting…'}</div>{activeCall.call_type==='video'&&<div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:14}}><video ref={remoteVideoRef} autoPlay playsInline style={{width:'100%',maxHeight:220,background:'#020817',borderRadius:10}}/><video ref={localVideoRef} autoPlay muted playsInline style={{width:'100%',maxHeight:220,background:'#020817',borderRadius:10}}/></div>}{callError&&<div role="alert" style={{color:'#fecaca',fontSize:11,marginBottom:12}}>{callError}</div>}<div style={{display:'flex',justifyContent:'center',gap:10}}>{callPhase==='incoming'&&<><button type="button" onClick={answerCall} style={{...btn,background:'#15803d',padding:'11px 18px'}}>Accept</button><button type="button" onClick={declineCall} style={{...btn,background:'#b91c1c',padding:'11px 18px'}}>Decline</button></>}{callPhase!=='incoming'&&<button type="button" onClick={hangupCall} style={{...btn,background:'#b91c1c',padding:'11px 18px'}}>End call</button>}</div></section></div>}
   {createOpen&&<div role="dialog" aria-modal="true" style={{position:'fixed',inset:0,zIndex:80,background:'rgba(0,0,0,.72)',display:'grid',placeItems:'center',padding:16}}><form onSubmit={createGroup} style={{...panel,width:'min(100%,420px)',padding:18}}>
    <h2 style={{margin:'0 0 12px',fontSize:16}}>Create a DGS group</h2>
    <label style={label}>Group name<input required maxLength={80} value={groupName} onChange={e=>setGroupName(e.target.value)} style={{...field,marginTop:5}}/></label>
@@ -288,7 +338,7 @@ export default function CommunityChatHub({onBack}) {
    <div style={{display:'flex',gap:8,marginTop:16}}><button type="button" onClick={()=>setCreateOpen(false)} style={{...btn,flex:1}}>Cancel</button><button type="submit" disabled={loading} style={{...btn,flex:1,background:'#145c58'}}>Create group</button></div>
   </form></div>}
   {reportTarget&&<div role="dialog" aria-modal="true" aria-label="Report to moderators" style={{position:'fixed',inset:0,zIndex:60,background:'#020817cc',display:'grid',placeItems:'center',padding:16}}><form onSubmit={submitReport} style={{width:'min(440px,100%)',background:'#0d1b2b',border:'1px solid #36506e',borderRadius:14,padding:16,boxShadow:'0 20px 60px #0009'}}><b style={{fontSize:15}}>Report to DGS moderators</b><p style={{fontSize:11,color:'#9bb3ca',lineHeight:1.5}}>Reports are private. Explain what happened so moderators can review it.</p><textarea autoFocus required maxLength={500} aria-label="Reason for report" value={reportReason} onChange={e=>setReportReason(e.target.value)} rows={4} placeholder="Describe the concern…" style={{...field,resize:'vertical'}}/><div style={{display:'flex',gap:8,marginTop:12}}><button type="button" onClick={()=>setReportTarget(null)} style={{...btn,flex:1}}>Cancel</button><button type="submit" disabled={reporting||!reportReason.trim()} style={{...btn,flex:1,background:'#7f1d1d'}}>{reporting?'Sending…':'Send report'}</button></div></form></div>}
-  <style>{'@media(max-width:680px){.dgs-community-layout{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(140px,34%) minmax(0,1fr)}.dgs-community-layout>aside{border-right:0!important;border-bottom:1px solid #26394e}}'}</style>
+  <style>{'@media(max-width:680px){.dgs-community-layout{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(140px,34%) minmax(0,1fr)}.dgs-community-layout>aside{border-right:0!important;border-bottom:1px solid #26394e}.dgs-community-layout.has-private-chat{grid-template-rows:minmax(0,1fr)!important}.dgs-community-layout.has-private-chat>aside{display:none}.dgs-community-layout.has-private-chat>section{grid-row:1;min-height:0}}@media(max-width:680px){.dgs-community-layout section>div:first-child{flex-wrap:wrap}.dgs-community-layout section>div:first-child button{padding:7px 8px}}'}</style>
  </main>
 }
 function Avatar({name,src}){return <span style={{width:34,height:34,flex:'0 0 34px',borderRadius:50,display:'grid',placeItems:'center',overflow:'hidden',background:'#174b62',color:'#dbeafe',fontSize:12,fontWeight:900}}>{src?<img src={src} alt="" style={{width:'100%',height:'100%',objectFit:'cover'}}/>:String(name||'D').charAt(0).toUpperCase()}</span>}
