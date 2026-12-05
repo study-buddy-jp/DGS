@@ -56,7 +56,23 @@ export default function LearnPage() {
   const [reactionPicker, setReactionPicker] = useState(null)
   const bottomRef = useRef(null)
   const inputRef = useRef(null)
+  const membersPanelRef = useRef(null)
   const visibleMessages = messages.filter(item => !search.trim() || (item.speaker + ' ' + item.text).toLowerCase().includes(search.trim().toLowerCase()))
+
+  useEffect(() => {
+    function closeMembersOnOutsideClick(event) {
+      if (membersPanelRef.current && !membersPanelRef.current.contains(event.target)) setShowMembers(false)
+    }
+    function closeMembersOnEscape(event) {
+      if (event.key === 'Escape') setShowMembers(false)
+    }
+    document.addEventListener('pointerdown', closeMembersOnOutsideClick)
+    document.addEventListener('keydown', closeMembersOnEscape)
+    return () => {
+      document.removeEventListener('pointerdown', closeMembersOnOutsideClick)
+      document.removeEventListener('keydown', closeMembersOnEscape)
+    }
+  }, [])
 
   useEffect(() => {
     const viewport = window.visualViewport
@@ -195,9 +211,33 @@ export default function LearnPage() {
   )
 
   return (
-    <main style={{ height: 'calc(var(--dgs-chat-visible-height, 100dvh) - var(--dgs-chat-nav-space, 66px) - env(safe-area-inset-bottom))', minHeight: 0, overflow: 'hidden', background: '#08111f', color: '#e5edf8', paddingBottom: 0, boxSizing: 'border-box', display: 'flex', flexDirection: 'column' }}>
+    <main className="dgs-wa-shell" style={{ height: 'calc(var(--dgs-chat-visible-height, 100dvh) - var(--dgs-chat-nav-space, 66px) - env(safe-area-inset-bottom))', minHeight: 0, overflow: 'hidden', background: '#08111f', color: '#e5edf8', paddingBottom: 0, boxSizing: 'border-box', display: 'grid', gridTemplateColumns: 'minmax(270px, 320px) minmax(0, 1fr)' }}>
+      <style>{".dgs-wa-shell{border:1px solid #26394e}.dgs-wa-sidebar{min-width:0;min-height:0;display:flex;flex-direction:column;background:#0b1929;border-right:1px solid #26394e}.dgs-wa-sidebar-top{padding:18px 16px 14px;border-bottom:1px solid #26394e}.dgs-wa-search{width:100%;box-sizing:border-box;border:1px solid #30465e;border-radius:9px;background:#14263a;color:#e5edf8;padding:10px 12px;outline:none;font-size:12px}.dgs-wa-filter{border:0;border-radius:999px;background:#18352e;color:#9fe3d4;padding:6px 11px;font-size:10px;font-weight:750}.dgs-wa-chat-row{display:flex;gap:11px;align-items:center;width:100%;border:0;border-bottom:1px solid #203247;background:#102b35;color:#e5edf8;padding:13px 14px;text-align:left;cursor:pointer}.dgs-wa-chat-row:hover{background:#153747}.dgs-wa-conversation{min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden}.dgs-wa-members-popover{position:absolute;top:calc(100% + 9px);left:0;z-index:70;width:min(390px,calc(100vw - 32px));max-height:min(70vh,480px);overflow:hidden;border:1px solid #36506a;border-radius:14px;background:#0d1b2b;box-shadow:0 18px 48px rgba(0,0,0,.48)}.dgs-wa-members-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:10px;max-height:min(60vh,390px);overflow-y:auto}@media(max-width:760px){.dgs-wa-shell{display:flex!important;flex-direction:column;border:0}.dgs-wa-sidebar{display:none}.dgs-wa-conversation{flex:1}.dgs-wa-members-popover{left:auto;right:0;width:min(360px,calc(100vw - 24px))}}@media(max-width:420px){.dgs-wa-members-list{grid-template-columns:1fr}}"}</style>
+      <aside className="dgs-wa-sidebar">
+        <div className="dgs-wa-sidebar-top">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 17 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <div style={{ width: 38, height: 38, display: 'grid', placeItems: 'center', borderRadius: 12, background: 'linear-gradient(135deg,#0f766e,#14b8a6)', fontSize: 21 }}>💬</div>
+              <div><div style={{ fontWeight: 900, fontSize: 15, color: '#f8fafc' }}>DGS Chats</div><div style={{ color: '#7892aa', fontSize: 10, marginTop: 2 }}>Your tech workspace</div></div>
+            </div>
+            <div style={{ width: 32, height: 32, borderRadius: 50, display: 'grid', placeItems: 'center', background: '#18352e', color: '#9fe3d4', fontWeight: 800, fontSize: 12 }} title={user.email}>{String(user.name || user.email || 'D').trim().charAt(0).toUpperCase()}</div>
+          </div>
+          <input className="dgs-wa-search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search messages…" aria-label="Search messages" />
+          <div style={{ display: 'flex', gap: 7, marginTop: 13 }}><span className="dgs-wa-filter">All</span><span className="dgs-wa-filter" style={{ background: '#14263a', color: '#9bb0c6' }}>Groups</span></div>
+        </div>
+        <div style={{ padding: '16px 14px 8px', color: '#7e97b0', fontSize: 10, fontWeight: 850, letterSpacing: '.8px' }}>CONVERSATIONS</div>
+        <button type="button" className="dgs-wa-chat-row" onClick={() => { setSearch(''); setShowSearch(false) }} aria-current="page">
+          <div style={{ width: 46, height: 46, flex: '0 0 46px', display: 'grid', placeItems: 'center', borderRadius: 50, background: 'linear-gradient(135deg,#0f766e,#164e63)', fontSize: 22 }}>👥</div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}><strong style={{ fontSize: 12 }}>DGS Tech Community</strong><span style={{ color: '#7892aa', fontSize: 9 }}>{messages.length ? new Date(messages[messages.length - 1].time || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}</span></div>
+            <div style={{ color: '#8da4be', fontSize: 10, marginTop: 5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{messages.length ? messages[messages.length - 1].speaker + ': ' + messages[messages.length - 1].text : 'Start a conversation with your AI tech team'}</div>
+          </div>
+        </button>
+        <div style={{ marginTop: 'auto', borderTop: '1px solid #203247', padding: '12px 15px', color: '#71869d', fontSize: 10 }}>DGS · Digital Growth Studio</div>
+      </aside>
+      <div className="dgs-wa-conversation">
       <header style={{ position: 'sticky', top: 0, zIndex: 20, background: 'rgba(10, 22, 35, .97)', backdropFilter: 'blur(16px)', borderBottom: '1px solid #26394e', padding: '10px 14px 9px', boxShadow: '0 8px 24px rgba(0,0,0,.14)' }}>
-        <div style={{ maxWidth: 850, margin: '0 auto' }}>
+        <div style={{ maxWidth: 'none', margin: '0 auto' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
             <div style={{ width: 42, height: 42, borderRadius: 14, display: 'grid', placeItems: 'center', fontSize: 23, background: 'linear-gradient(135deg,#0f766e,#14b8a6)' }}>💬</div>
             <div style={{ flex: 1, minWidth: 0 }}>
@@ -208,7 +248,13 @@ export default function LearnPage() {
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 9 }}>
             <button type="button" onClick={() => { setShowSearch(value => !value); setSearch('') }} aria-label="Search messages" style={{ border: '1px solid #30465e', background: '#14263a', color: '#cfe4ff', borderRadius: 9, padding: '7px 10px', fontSize: 14, cursor: 'pointer' }}>⌕</button>
-            <button type="button" onClick={() => setShowMembers(value => !value)} aria-label="Show community members" style={{ border: '1px solid #30465e', background: '#14263a', color: '#cfe4ff', borderRadius: 9, padding: '7px 10px', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>👥 {MEMBERS.length}</button>
+            <div ref={membersPanelRef} style={{ position: 'relative' }}>
+              <button type="button" onClick={() => setShowMembers(value => !value)} aria-label="Toggle community members" aria-expanded={showMembers} aria-controls="dgs-wa-members-panel" style={{ border: '1px solid #30465e', background: showMembers ? '#17483f' : '#14263a', color: '#cfe4ff', borderRadius: 9, padding: '7px 10px', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>👥 {MEMBERS.length} {showMembers ? '▴' : '▾'}</button>
+              {showMembers && <div id="dgs-wa-members-panel" className="dgs-wa-members-popover" role="dialog" aria-label="Community members">
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '11px 13px', borderBottom: '1px solid #26394e' }}><div><div style={{ color: '#f1f5f9', fontSize: 12, fontWeight: 850 }}>Community members</div><div style={{ color: '#8198b0', fontSize: 10, marginTop: 2 }}>{MEMBERS.length} AI technology specialists</div></div><button type="button" onClick={() => setShowMembers(false)} aria-label="Close members panel" style={{ border: '1px solid #36506a', background: '#14263a', color: '#dbeafe', borderRadius: 8, width: 28, height: 28, cursor: 'pointer', fontSize: 17, lineHeight: 1 }}>×</button></div>
+                <div className="dgs-wa-members-list">{MEMBERS.map(member => <div key={member.id} style={{ border: '1px solid #29415f', background: '#10233a', borderRadius: 10, padding: '9px' }}><div style={{ fontSize: 11, fontWeight: 850, color: member.color }}>{member.emoji} {member.id}</div><div style={{ fontSize: 10, color: '#8da4be', marginTop: 3 }}>{member.role}</div></div>)}</div>
+              </div>}
+            </div>
             <button type="button" onClick={() => setShowToolbox(value => !value)} aria-label="Show technology toolkits" style={{ border: '1px solid #30465e', background: '#14263a', color: '#cfe4ff', borderRadius: 9, padding: '7px 10px', fontSize: 12, cursor: 'pointer' }}>🧰</button>
             <div style={{ flex: 1 }} />
             <label htmlFor="dgs-chat-tone" style={{ color: '#93a9c2', fontSize: 9, fontWeight: 800, letterSpacing: '.5px' }}>STYLE</label>
@@ -219,13 +265,6 @@ export default function LearnPage() {
               <option value="roasting">Playful</option>
             </select>
           </div>
-          {showMembers && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))', gap: 8, marginTop: 13, maxHeight: 250, overflowY: 'auto' }}>
-            {MEMBERS.map(member => <div key={member.id} style={{ border: '1px solid #29415f', background: '#10233a', borderRadius: 12, padding: '9px 10px' }}>
-              <div style={{ fontSize: 11, fontWeight: 850, color: member.color }}>{member.emoji} {member.id}</div>
-              <div style={{ fontSize: 10, color: '#8da4be', marginTop: 3 }}>{member.role}</div>
-              <div style={{ fontSize: 10, color: '#cbd5e1', marginTop: 5, lineHeight: 1.45 }}>{member.intro}</div>
-            </div>)}
-          </div>}
           {showToolbox && <div style={{ marginTop: 12, border: '1px solid #29415f', background: '#0c1a2b', borderRadius: 13, padding: 11 }}>
             <div style={{ fontSize: 11, fontWeight: 850, color: '#bfdbfe', marginBottom: 8 }}>THE TECH TOOLBOX · {TOOLKITS.length} SPECIALIST AREAS</div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>{TOOLKITS.map(item => <span key={item} style={{ border: '1px solid #29415f', background: '#10233a', color: '#cbd5e1', borderRadius: 999, padding: '5px 8px', fontSize: 10 }}>{item}</span>)}</div>
@@ -234,12 +273,12 @@ export default function LearnPage() {
         </div>
       </header>
 
-      {suggestedToolkits.length > 0 && <div style={{ width: '100%', maxWidth: 850, margin: '0 auto', padding: '8px 14px 0' }}>
+      {suggestedToolkits.length > 0 && <div style={{ width: '100%', maxWidth: 'none', margin: '0 auto', padding: '8px 14px 0' }}>
         <div style={{ fontSize: 9, color: '#7dd3fc', marginBottom: 5 }}>SPECIALISTS ON THIS TOPIC</div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>{suggestedToolkits.map(item => <span key={item} style={{ border: '1px solid #285477', background: '#102a43', color: '#bfdbfe', borderRadius: 999, padding: '4px 8px', fontSize: 9 }}>{item}</span>)}</div>
       </div>}
-      {showSearch && <div style={{ width: '100%', maxWidth: 850, margin: '0 auto', padding: '9px 14px', background: '#0d1a2b' }}><input autoFocus value={search} onChange={event => setSearch(event.target.value)} placeholder="Search messages…" style={{ width: '100%', background: '#102033', color: '#fff', border: '1px solid #34516f', borderRadius: 10, padding: 10 }} /><div style={{ color: '#8da4be', fontSize: 10, marginTop: 4 }}>{visibleMessages.length} matching messages</div></div>}
-      <section aria-live="polite" style={{ width: '100%', maxWidth: 850, margin: '0 auto', padding: '14px 14px 10px', flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch' }}>
+      {showSearch && <div style={{ width: '100%', maxWidth: 'none', margin: '0 auto', padding: '9px 14px', background: '#0d1a2b' }}><input autoFocus value={search} onChange={event => setSearch(event.target.value)} placeholder="Search messages…" style={{ width: '100%', background: '#102033', color: '#fff', border: '1px solid #34516f', borderRadius: 10, padding: 10 }} /><div style={{ color: '#8da4be', fontSize: 10, marginTop: 4 }}>{visibleMessages.length} matching messages</div></div>}
+      <section aria-live="polite" style={{ width: '100%', maxWidth: 'none', margin: '0 auto', padding: '14px 14px 10px', flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch' }}>
         {messages.length === 0 && <div style={{ minHeight: '100%', display: 'grid', placeItems: 'center', padding: '28px 12px' }}>
           <div style={{ maxWidth: 430, textAlign: 'center', border: '1px solid #285044', background: 'linear-gradient(145deg,#102b25,#102033)', borderRadius: 22, padding: '25px 20px' }}>
             <div style={{ display: 'flex', justifyContent: 'center', gap: 7, fontSize: 25, marginBottom: 13 }}>🌐 ⚡ 🐍 🎨</div>
@@ -276,7 +315,7 @@ export default function LearnPage() {
         <div ref={bottomRef} />
       </section>
 
-      <section style={{ width: '100%', maxWidth: 850, margin: '0 auto', padding: '0 12px 2px' }}>
+      <section style={{ width: '100%', maxWidth: 'none', margin: '0 auto', padding: '0 12px 2px' }}>
         {replyTo && <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#10233a', borderLeft: '3px solid #60a5fa', padding: '7px 9px', marginBottom: 7, borderRadius: 8 }}><span style={{ flex: 1, fontSize: 10, color: '#a9c1dc' }}>Replying to {replyTo.speaker}: {replyTo.text.slice(0, 100)}</span><button onClick={() => setReplyTo(null)} style={msgAction}>×</button></div>}
         {messages.length === 0 && <div style={{ display: 'flex', gap: 7, overflowX: 'auto', paddingBottom: 7 }}>
           {STARTERS.map(starter => <button key={starter} type="button" disabled={sending} onClick={() => sendMessage(starter)} style={{ flex: '0 0 auto', border: '1px solid #29415f', background: '#10233a', color: '#bfdbfe', borderRadius: 999, padding: '8px 11px', fontSize: 11, cursor: sending ? 'wait' : 'pointer', whiteSpace: 'nowrap' }}>{starter}</button>)}
@@ -289,6 +328,7 @@ export default function LearnPage() {
           <button type="button" onClick={clearChat} style={{ border: 0, background: 'transparent', color: '#71869d', fontSize: 10, cursor: 'pointer' }}>Reset conversation</button>
         </div>
       </section>
+      </div>
     </main>
   )
 }
