@@ -49,7 +49,8 @@ export default function PWAInstallPrompt() {
     return () => window.removeEventListener('dgs-install-app', openInstall)
   }, [page, installPrompt, platform])
 
-  if (installed || ['chats', 'learn', 'my_learning'].includes(page) || (platform === 'other' && !installPrompt)) return null
+  const isChatPage = ['chats', 'learn', 'my_learning'].includes(page)
+  if (installed || (!isChatPage && platform === 'other' && !installPrompt)) return null
 
   async function install() {
     if (installPrompt) {
@@ -76,7 +77,7 @@ export default function PWAInstallPrompt() {
 
   return (
     <>
-      <button
+      {!isChatPage && <button
         type="button"
         onClick={install}
         aria-label="Install Digital Growth Studio app"
@@ -102,7 +103,7 @@ export default function PWAInstallPrompt() {
         }}
       >
         <span aria-hidden>↓</span> Install
-      </button>
+      </button>}
 
       {showHelp && (
         <div
