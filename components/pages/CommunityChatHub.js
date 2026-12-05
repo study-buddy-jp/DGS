@@ -112,7 +112,7 @@ export default function CommunityChatHub({onBack}) {
      <div style={{padding:9,borderTop:'1px solid #26394e',background:'#0b1929'}}>
       {replyTo&&<div style={{fontSize:10,color:'#9fc4e8',marginBottom:5}}>Replying to {replyTo.speaker||'member'} <button onClick={()=>setReplyTo(null)} style={btn}>Cancel</button></div>}
       <div style={{display:'flex',gap:6}}><input value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}}} placeholder={group?'Message this group…':'Write a private message…'} style={{...field,flex:1}}/>{group&&<button onClick={askAI} disabled={loading||!draft.trim()} style={{...btn,background:'#174b62'}}>Ask AI</button>}<button onClick={send} disabled={loading||!draft.trim()} style={{...btn,background:'#145c58'}}>Send</button></div>
-      {group&&['owner','moderator'].includes(group.role)&&<div style={{textAlign:'right',marginTop:6}}><button onClick={()=>manage('archive')} style={{...btn,color:'#fca5a5'}}>Archive group</button></div>}
+      {group&&group.role==='owner'&&<div style={{textAlign:'right',marginTop:6}}><button onClick={()=>manage('archive')} style={{...btn,color:'#fca5a5'}}>Archive group</button></div>}
       {group&&group.role!=='owner'&&<div style={{textAlign:'right',marginTop:6}}><button onClick={()=>manage('leave')} style={btn}>Leave group</button></div>}
      </div>
     </>:<div style={{flex:1,display:'grid',placeItems:'center',padding:24,textAlign:'center',color:'#8298b1'}}><div><div style={{fontSize:38}}>💬</div><b style={{display:'block',color:'#dbeafe',margin:8}}>Your DGS conversations</b><span style={{fontSize:12}}>Choose a member or group, or create a group.</span></div></div>}
