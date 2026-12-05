@@ -12,6 +12,7 @@ export default function AdminPage() {
   const [stats, setStats] = useState(null)
   const [earnings, setEarnings] = useState(null)
   const [chatbotAdmin, setChatbotAdmin] = useState(null)
+  const [communityReports, setCommunityReports] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [filter, setFilter] = useState('all')
@@ -21,16 +22,18 @@ export default function AdminPage() {
     setLoading(true)
     setError('')
     try {
-      const [s, e, cb] = await Promise.all([
+      const [s, e, cb, reports] = await Promise.all([
         post('/admin/stats', {}),
         post('/admin/earnings/summary', {}),
         post('/admin/chatbots', {}),
+        post('/community/chat/reports', {}),
       ])
       if (!s.ok) throw new Error(s.error || 'Could not load admin transactions.')
       if (!e.ok) throw new Error(e.error || 'Could not load referral and seller earnings.')
       setStats(s)
       setEarnings(e)
       if (cb.ok) setChatbotAdmin(cb)
+      if (reports.ok) setCommunityReports(reports.reports || [])
     } catch (err) {
       setError(err.message || 'Unable to load admin data.')
     } finally {
@@ -148,6 +151,16 @@ export default function AdminPage() {
           {promoters.length === 0 ? <div style={{ ...panel, ...muted }}>No promoter sales have been recorded yet.</div> : promoters.map((sale, i) => <div key={sale.id || i} style={{ ...panel, marginBottom: 8, display: 'flex', justifyContent: 'space-between', gap: 12 }}>
             <div><div style={{ fontWeight: 700, fontSize: 13 }}>{sale.product_title || sale.sale_type || 'Marketplace sale'}</div><div style={muted}>{sale.promoter_email || 'Promoter'} · {sale.status || 'pending'}</div></div>
             <div style={{ fontWeight: 900, whiteSpace: 'nowrap' }}>{formatKes(sale.promoter_cut || 0)}</div>
+          </div>)}
+        </section>
+
+        <section style={{ padding: '0 16px 20px' }}>
+          <h2 style={{ fontSize: 15, margin: '0 0 12px' }}>Community moderation</h2>
+          {communityReports.filter(report => report.status === 'open').length === 0 ? <div style={{ ...panel, ...muted }}>No open community reports.</div> : communityReports.filter(report => report.status === 'open').map((report, i) => <div key={report.report_id || i} style={{ ...panel, marginBottom: 8 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}><strong style={{ fontSize: 12 }}>{report.report_type || 'Community'} report</strong><span style={{ ...muted }}>{report.created_ts ? new Date(report.created_ts * 1000).toLocaleString() : ''}</span></div>
+            <div style={{ ...muted, marginTop: 5 }}>Target: {report.target_email || report.group_id || report.message_id || 'Not specified'}</div>
+            <p style={{ fontSize: 12, lineHeight: 1.5, margin: '8px 0' }}>{report.reason}</p>
+            <div style={{ display: 'flex', gap: 7 }}><button onClick={async () => { const result = await post('/community/chat/reports/resolve', { report_id: report.report_id, decision: 'resolved' }); if (result.ok) setCommunityReports(current => current.map(item => item.report_id === report.report_id ? { ...item, status: 'resolved' } : item)); else setError(result.error || 'Could not resolve report.'); }} style={{ background: '#166534', color: '#dcfce7', border: 0, borderRadius: 8, padding: '7px 10px', fontWeight: 700, cursor: 'pointer' }}>Resolve</button><button onClick={async () => { const result = await post('/community/chat/reports/resolve', { report_id: report.report_id, decision: 'dismissed' }); if (result.ok) setCommunityReports(current => current.map(item => item.report_id === report.report_id ? { ...item, status: 'dismissed' } : item)); else setError(result.error || 'Could not dismiss report.'); }} style={{ background: '#334155', color: '#e2e8f0', border: 0, borderRadius: 8, padding: '7px 10px', fontWeight: 700, cursor: 'pointer' }}>Dismiss</button></div>
           </div>)}
         </section>
       </>}
