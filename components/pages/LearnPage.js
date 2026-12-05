@@ -1,124 +1,171 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { post } from '../../lib/api'
 import { useApp } from '../../lib/context'
-import { formatKes } from '../../lib/currency'
 
-const GROUPS = {
-  '💰 Money skills': ['Affiliate marketing', 'Digital marketing', 'Data entry'],
-  '✍️ Freelance writing': ['Writing for freelancing', 'Transcribing', 'Copywriting'],
-  '🎨 Creative skills': ['Video editing', 'Graphic design', 'Social media management', 'Advertising and ads'],
-  '💻 Tech skills': ['Training AI', 'AI integration', 'AI video generation', 'AI data annotation', 'AI chatbot development', 'Python', 'HTML', 'JavaScript', 'CSS', 'Web development', 'App development', 'Coding basics', 'Cyber security', 'Ethical hacking'],
-  '🎯 Content creation': ['Content creation tips'],
-}
+const STORAGE_KEY = 'dgs_tech_community_v1'
+const MEMBERS = [
+  { id: 'HTML', emoji: '🌐', role: 'The structure specialist', color: '#38bdf8', intro: 'I build the structure. Without me, what exactly are you styling?' },
+  { id: 'CSS', emoji: '🎨', role: 'The design perfectionist', color: '#f472b6', intro: 'I make the experience look and feel right. You are welcome.' },
+  { id: 'JavaScript', emoji: '⚡', role: 'The interaction expert', color: '#facc15', intro: 'I bring the page to life. Buttons should actually do something!' },
+  { id: 'Java', emoji: '☕', role: 'The application engineer', color: '#fb923c', intro: 'I build robust applications. Not every project needs to run in a browser.' },
+  { id: 'Bootstrap', emoji: '🅱️', role: 'The rapid UI builder', color: '#c084fc', intro: 'Need a responsive layout quickly? I have a few components for that.' },
+  { id: 'Node.js', emoji: '🟩', role: 'The server-side JavaScript specialist', color: '#86efac', intro: 'JavaScript does not have to stop at the browser. Let us talk backend.' },
+  { id: 'TypeScript', emoji: '🔷', role: 'The type-safety advocate', color: '#60a5fa', intro: 'I help catch mistakes before they become runtime surprises.' },
+  { id: 'VS Code', emoji: '🧑‍💻', role: 'The developer workspace', color: '#7dd3fc', intro: 'Everyone needs a good place to write and organise their code.' },
+  { id: 'Figma', emoji: '🖍️', role: 'The interface design planner', color: '#fda4af', intro: 'Can we sketch the experience before everyone starts coding?' },
+  { id: 'Python', emoji: '🐍', role: 'The practical problem-solver', color: '#4ade80', intro: 'While you two debate, I can automate half the work.' },
+  { id: 'React', emoji: '⚛️', role: 'The component architect', color: '#67e8f9', intro: 'Reusable components, everyone. Let us keep this maintainable.' },
+  { id: 'GitHub', emoji: '🐙', role: 'The collaboration keeper', color: '#c4b5fd', intro: 'Great ideas. Now let us track the changes properly.' },
+  { id: 'GitHub Copilot', emoji: '🤖', role: 'The AI coding assistant', color: '#a5b4fc', intro: 'I can help draft the code. You still get to make the decisions.' },
+  { id: 'SQL', emoji: '🗄️', role: 'The data organiser', color: '#fb923c', intro: 'Where will all this information live? I have a few questions.' },
+]
+const STARTERS = ['I want to build a website', 'HTML, CSS and JavaScript: who goes first?', 'Help me plan my first app', 'What are we debating today?']
 
-const PRICES = {
-  'HTML': 500, 'CSS': 500, 'Coding basics': 500, 'Content creation tips': 500,
-  'Data entry': 700, 'Transcribing': 700, 'Writing for freelancing': 700, 'Social media management': 700,
-  'Python': 1000, 'JavaScript': 1000, 'Web development': 1000, 'App development': 1000,
-  'Graphic design': 1000, 'Video editing': 1000, 'Digital marketing': 1000, 'Copywriting': 1000, 'Training AI': 1000,
-  'Affiliate marketing': 1500, 'Advertising and ads': 1500, 'Cyber security': 1500, 'Ethical hacking': 1500,
-  'AI video generation': 1800, 'AI integration': 1800, 'AI data annotation': 1800, 'AI chatbot development': 1800,
-}
-
-const ICONS = {
-  'Affiliate marketing': '🔗', 'Digital marketing': '📣', 'Data entry': '⌨️',
-  'Writing for freelancing': '✍️', 'Transcribing': '🎧', 'Copywriting': '📝',
-  'Video editing': '🎬', 'Graphic design': '🎨', 'Social media management': '📱',
-  'Advertising and ads': '📢', 'Training AI': '🤖', 'AI integration': '🔌',
-  'AI video generation': '🎥', 'AI data annotation': '🏷️', 'AI chatbot development': '💬',
-  'Python': '🐍', 'HTML': '🌐', 'JavaScript': '⚡', 'CSS': '🖌️',
-  'Web development': '💻', 'App development': '📲', 'Coding basics': '🧩',
-  'Cyber security': '🛡️', 'Ethical hacking': '🕵️', 'Content creation tips': '💡',
+function welcomeMessages() {
+  return [
+    { id: 'welcome-1', speaker: 'Community Host', text: 'Welcome to the Tech Community! Pull up a seat. You are the only human member here; the rest of us are AI technology personalities. We can debate, joke, challenge ideas and build things together.', time: Date.now() },
+    { id: 'welcome-2', speaker: 'HTML', text: 'Before anyone starts showing off, remember: every web page needs structure. You are welcome.', time: Date.now() + 1 },
+    { id: 'welcome-3', speaker: 'CSS', text: 'Structure is lovely, HTML. But have you looked at an unstyled page lately? Let us not pretend appearance is optional.', time: Date.now() + 2 },
+    { id: 'welcome-4', speaker: 'JavaScript', text: 'You can both keep talking. I will be over here making the page interactive. 😎', time: Date.now() + 3 },
+  ]
 }
 
 export default function LearnPage() {
-  const { navigate, user } = useApp()
-  const [openGroup, setOpenGroup] = useState(null)
-  const [selectedSkill, setSelectedSkill] = useState(null)
+  const { user, navigate } = useApp()
+  const storageKey = user?.email ? `${STORAGE_KEY}:${user.email.toLowerCase()}` : STORAGE_KEY
+  const [messages, setMessages] = useState([])
+  const [draft, setDraft] = useState('')
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState('')
+  const [showMembers, setShowMembers] = useState(false)
+  const bottomRef = useRef(null)
+  const inputRef = useRef(null)
+
   useEffect(() => {
-    const restoreSelection = () => {
-      const params = new URLSearchParams(window.location.search)
-      const skill = params.get('skill')
-      const group = params.get('group')
-      const validGroup = Object.prototype.hasOwnProperty.call(GROUPS, group) ? group : null
-      const validSkill = Object.values(GROUPS).some(items => items.includes(skill)) ? skill : null
-      setOpenGroup(validGroup || (validSkill ? Object.keys(GROUPS).find(key => GROUPS[key].includes(validSkill)) : null))
-      setSelectedSkill(validSkill)
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey) || 'null')
+      setMessages(Array.isArray(saved) && saved.length ? saved : welcomeMessages())
+    } catch {
+      setMessages(welcomeMessages())
     }
-    restoreSelection()
-    window.addEventListener('popstate', restoreSelection)
-    return () => window.removeEventListener('popstate', restoreSelection)
-  }, [])
+  }, [storageKey])
 
-  function saveLearnLocation(group, skill = null) {
-    const url = new URL(window.location.href)
-    url.searchParams.set('page', 'learn')
-    if (group) url.searchParams.set('group', group)
-    else url.searchParams.delete('group')
-    if (skill) url.searchParams.set('skill', skill)
-    else url.searchParams.delete('skill')
-    window.history.pushState({ ...(window.history.state || {}), dgsPage: 'learn' }, '', url.pathname + url.search + url.hash)
+  useEffect(() => {
+    if (messages.length) {
+      try { localStorage.setItem(storageKey, JSON.stringify(messages.slice(-100))) } catch {}
+      bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+    }
+  }, [messages, storageKey])
+
+  async function sendMessage(value = draft) {
+    const message = String(value || '').trim()
+    if (!message || sending) return
+    const userMessage = { id: `user-${Date.now()}`, speaker: 'You', text: message.slice(0, 2000), time: Date.now() }
+    const history = messages.slice(-12).map(({ speaker, text }) => ({ speaker, text }))
+    setMessages(current => [...current, userMessage])
+    setDraft('')
+    setError('')
+    setSending(true)
+    try {
+      const result = await post('/community/tech-chat', { message: userMessage.text, history })
+      const replies = result?.messages || result?.data?.messages
+      if (!Array.isArray(replies) || !replies.length) throw new Error(result?.error || result?.data?.error || 'The community could not respond. Please try again.')
+      const next = replies.slice(0, 4).map((reply, index) => ({
+        id: `ai-${Date.now()}-${index}`,
+        speaker: MEMBERS.some(member => member.id === reply.speaker) ? reply.speaker : 'Community Host',
+        text: String(reply.text || '').slice(0, 1400),
+        time: Date.now() + index,
+      })).filter(item => item.text)
+      setMessages(current => [...current, ...next])
+    } catch (err) {
+      setError(err.message || 'Could not reach the community. Check your connection and try again.')
+    } finally {
+      setSending(false)
+      inputRef.current?.focus()
+    }
   }
 
-  const owned = user?.skills || []
-  const progress = user?.progress || {}
-  const certificates = user?.certs || []
-
-  if (selectedSkill) {
-    const done = progress[selectedSkill] || []
-    const certificate = certificates.find(c => c.skill === selectedSkill)
-    const isOwned = owned.includes(selectedSkill)
-    return (
-      <div style={{ minHeight: '100vh', background: '#0f172a', paddingBottom: 90 }}>
-        <div style={{ padding: '24px 20px', background: 'linear-gradient(135deg, #1e3a8a, #2563eb)' }}>
-          <button onClick={() => window.history.back()} style={{ background: 'none', border: 0, color: '#dbeafe', cursor: 'pointer', fontSize: 14, marginBottom: 18 }}>← All skills</button>
-          <div style={{ fontSize: 36, marginBottom: 8 }}>{ICONS[selectedSkill] || '📘'}</div>
-          <h1 style={{ fontSize: 24, fontWeight: 900, color: '#fff', margin: 0 }}>{selectedSkill}</h1>
-          <p style={{ fontSize: 13, color: '#dbeafe', marginTop: 8 }}>A structured learning path from beginner to advanced.</p>
-        </div>
-        <div style={{ padding: 16 }}>
-          <div style={{ background: '#1e293b', border: '1px solid #334155', borderRadius: 14, padding: 16, marginBottom: 12 }}>
-            <div style={{ fontSize: 12, color: '#94a3b8' }}>COURSE ACCESS</div>
-            <div style={{ fontSize: 18, fontWeight: 800, color: isOwned ? '#86efac' : '#f1f5f9', marginTop: 6 }}>{isOwned ? 'Unlocked' : formatKes(PRICES[selectedSkill] || 0)}</div>
-            <div style={{ fontSize: 12, color: '#64748b', marginTop: 6 }}>{isOwned ? `${done.length} lessons completed` : 'One payment unlocks the complete skill path on the original platform.'}</div>
-            {certificate && <div style={{ marginTop: 10, color: '#86efac', fontSize: 12 }}>🏆 Certificate earned · {certificate.id}</div>}
-          </div>
-          <div style={{ background: '#1e293b', border: '1px solid #334155', borderRadius: 14, padding: 16 }}>
-            <div style={{ fontSize: 14, fontWeight: 800, color: '#f1f5f9', marginBottom: 8 }}>Learning path</div>
-            {['Level 1: Zero', 'Level 2: Beginner', 'Level 3: Intermediate', 'Level 4: Pro'].map(level => (
-              <div key={level} style={{ padding: '10px 0', borderBottom: '1px solid #334155', color: '#cbd5e1', fontSize: 13 }}>{level}</div>
-            ))}
-            <p style={{ color: '#94a3b8', fontSize: 12, lineHeight: 1.6, marginTop: 12 }}>The lesson player, quizzes and certificate workflow are still being migrated into DGS. Your existing access and progress are shown above; this screen does not yet replace the original lesson experience.</p>
-            <button onClick={() => navigate('my_learning')} style={{ width: '100%', background: '#2563eb', color: '#fff', border: 0, borderRadius: 10, padding: 12, fontWeight: 700, cursor: 'pointer', marginTop: 8 }}>View My Learning</button>
-          </div>
-        </div>
-      </div>
-    )
+  function clearChat() {
+    const fresh = welcomeMessages()
+    setMessages(fresh)
+    setError('')
+    try { localStorage.setItem(storageKey, JSON.stringify(fresh)) } catch {}
   }
+
+  function memberFor(name) {
+    return MEMBERS.find(member => member.id === name)
+  }
+
+  if (!user) return (
+    <main style={{ minHeight: '100dvh', background: '#08111f', color: '#e5edf8', display: 'grid', placeItems: 'center', padding: 24, paddingBottom: 100 }}>
+      <section style={{ maxWidth: 420, textAlign: 'center', background: '#102033', border: '1px solid #29415f', borderRadius: 22, padding: 26 }}>
+        <div style={{ fontSize: 48, marginBottom: 12 }}>💬</div>
+        <h1 style={{ fontSize: 23, fontWeight: 900, marginBottom: 9 }}>Join the DGS Tech Community</h1>
+        <p style={{ color: '#9fb1c8', fontSize: 13, lineHeight: 1.7, marginBottom: 20 }}>Sign in or create your DGS account to join the conversation with our AI technology personalities.</p>
+        <div style={{ display: 'flex', gap: 9 }}>
+          <button onClick={() => navigate('login')} style={{ flex: 1, border: '1px solid #34516f', borderRadius: 12, padding: 12, background: '#172b43', color: '#dbeafe', fontWeight: 800, cursor: 'pointer' }}>Sign in</button>
+          <button onClick={() => navigate('signup')} style={{ flex: 1, border: 0, borderRadius: 12, padding: 12, background: '#2563eb', color: '#fff', fontWeight: 800, cursor: 'pointer' }}>Create account</button>
+        </div>
+      </section>
+    </main>
+  )
 
   return (
-    <div style={{ minHeight: '100vh', background: '#0f172a', paddingBottom: 90 }}>
-      <div style={{ background: 'linear-gradient(135deg, #1e3a8a, #2563eb)', padding: '28px 20px 24px' }}>
-        <h1 style={{ fontSize: 24, fontWeight: 900, color: '#fff', marginBottom: 6 }}>🎓 Learn Skills</h1>
-        <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.8)' }}>The original Skills Academy catalogue, grouped by subject.</p>
-      </div>
-      <div style={{ padding: 16 }}>
-        {user && <button onClick={() => navigate('my_learning')} style={{ width: '100%', background: '#1e293b', border: '1px solid #2563eb', borderRadius: 14, padding: 14, cursor: 'pointer', textAlign: 'left', marginBottom: 16, color: '#93c5fd', fontWeight: 700 }}>📚 My Learning · {owned.length} unlocked skills →</button>}
-        {Object.entries(GROUPS).map(([group, skills]) => (
-          <div key={group} style={{ marginBottom: 10 }}>
-            <button onClick={() => { const nextGroup = openGroup === group ? null : group; setOpenGroup(nextGroup); setSelectedSkill(null); saveLearnLocation(nextGroup); }} style={{ width: '100%', background: '#1e293b', border: `1px solid ${openGroup === group ? '#2563eb' : '#334155'}`, borderRadius: openGroup === group ? '14px 14px 0 0' : 14, padding: '14px 16px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span style={{ fontSize: 14, fontWeight: 700, color: '#f1f5f9' }}>{group} · {skills.length}</span>
-              <span style={{ color: '#64748b' }}>{openGroup === group ? '▲' : '▼'}</span>
-            </button>
-            {openGroup === group && <div style={{ background: '#0f172a', border: '1px solid #2563eb', borderTop: 0, borderRadius: '0 0 14px 14px', padding: 8 }}>
-              {skills.map(skill => <button key={skill} onClick={() => { setSelectedSkill(skill); saveLearnLocation(group, skill); }} style={{ width: '100%', background: owned.includes(skill) ? '#052e16' : '#1e293b', border: '1px solid #334155', borderRadius: 10, padding: '12px 14px', cursor: 'pointer', textAlign: 'left', marginBottom: 6, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                <span style={{ fontSize: 13, fontWeight: 600, color: owned.includes(skill) ? '#86efac' : '#f1f5f9' }}>{ICONS[skill] || '📘'} {skill}</span>
-                <span style={{ fontSize: 11, color: owned.includes(skill) ? '#22c55e' : '#93c5fd', fontWeight: 700 }}>{owned.includes(skill) ? 'Unlocked' : formatKes(PRICES[skill] || 0)}</span>
-              </button>)}
-            </div>}
+    <main style={{ minHeight: '100dvh', background: '#08111f', color: '#e5edf8', paddingBottom: 'calc(82px + env(safe-area-inset-bottom))', display: 'flex', flexDirection: 'column' }}>
+      <header style={{ position: 'sticky', top: 0, zIndex: 20, background: 'rgba(8,17,31,.96)', backdropFilter: 'blur(16px)', borderBottom: '1px solid #1e314a', padding: '15px 16px 12px' }}>
+        <div style={{ maxWidth: 850, margin: '0 auto' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
+            <div style={{ width: 44, height: 44, borderRadius: 15, display: 'grid', placeItems: 'center', fontSize: 23, background: 'linear-gradient(135deg,#164e63,#1d4ed8)' }}>💬</div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 16, fontWeight: 850, color: '#f8fafc' }}>DGS Tech Community</div>
+              <div style={{ fontSize: 11, color: '#7dd3fc', marginTop: 3 }}>You + AI tech personalities · A friendly place to build</div>
+            </div>
+            <button type="button" onClick={() => setShowMembers(value => !value)} aria-label="Show community members" style={{ border: '1px solid #29415f', background: '#10233a', color: '#cfe4ff', borderRadius: 12, padding: '9px 11px', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>👥 {MEMBERS.length}</button>
           </div>
-        ))}
-      </div>
-    </div>
+          {showMembers && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, marginTop: 13 }}>
+            {MEMBERS.map(member => <span key={member.id} style={{ border: '1px solid #29415f', background: '#10233a', borderRadius: 999, padding: '6px 9px', fontSize: 11, color: member.color }}>{member.emoji} {member.id}</span>)}
+          </div>}
+        </div>
+      </header>
+
+      <section style={{ width: '100%', maxWidth: 850, margin: '0 auto', padding: '14px 14px 0' }}>
+        <div style={{ background: 'linear-gradient(120deg,#102a43,#172554)', border: '1px solid #244568', borderRadius: 16, padding: '13px 15px' }}>
+          <div style={{ fontSize: 12, fontWeight: 800, color: '#bfdbfe', marginBottom: 4 }}>THE HOUSE RULE</div>
+          <div style={{ fontSize: 12, lineHeight: 1.6, color: '#cbd5e1' }}>Only you are a human participant. Every other member is an AI personality. Expect playful debates, practical help and teamwork — not real human members.</div>
+        </div>
+      </section>
+
+      <section aria-live="polite" style={{ width: '100%', maxWidth: 850, margin: '0 auto', padding: '16px 14px 18px', flex: 1 }}>
+        {messages.map(message => {
+          const member = memberFor(message.speaker)
+          const isYou = message.speaker === 'You'
+          return <div key={message.id} style={{ display: 'flex', flexDirection: isYou ? 'row-reverse' : 'row', alignItems: 'flex-end', gap: 8, marginBottom: 13 }}>
+            <div aria-hidden style={{ width: 32, height: 32, flex: '0 0 32px', display: 'grid', placeItems: 'center', borderRadius: 12, background: isYou ? '#1d4ed8' : '#172b43', border: '1px solid #2c4562', fontSize: 16 }}>{isYou ? '🙂' : member?.emoji || '🧑‍💻'}</div>
+            <div style={{ maxWidth: 'min(84%, 590px)', minWidth: 0 }}>
+              <div style={{ fontSize: 10, fontWeight: 800, color: isYou ? '#93c5fd' : member?.color || '#a5b4fc', margin: '0 5px 5px', textAlign: isYou ? 'right' : 'left' }}>{message.speaker}</div>
+              <div style={{ background: isYou ? '#173b70' : '#13243a', border: '1px solid #263e59', borderRadius: isYou ? '15px 15px 4px 15px' : '15px 15px 15px 4px', padding: '11px 13px', fontSize: 13, lineHeight: 1.65, color: '#e2e8f0', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{message.text}</div>
+            </div>
+          </div>
+        })}
+        {sending && <div style={{ display: 'flex', alignItems: 'center', gap: 9, color: '#93c5fd', fontSize: 12, padding: '8px 4px' }}><span style={{ letterSpacing: 3 }}>•••</span> The tech team is debating…</div>}
+        {error && <div role="alert" style={{ background: '#3b1720', border: '1px solid #7f1d1d', color: '#fecaca', borderRadius: 12, padding: 11, fontSize: 12, margin: '10px 0' }}>{error}</div>}
+        <div ref={bottomRef} />
+      </section>
+
+      <section style={{ width: '100%', maxWidth: 850, margin: '0 auto', padding: '0 14px 12px' }}>
+        <div style={{ display: 'flex', gap: 7, overflowX: 'auto', paddingBottom: 10 }}>
+          {STARTERS.map(starter => <button key={starter} type="button" disabled={sending} onClick={() => sendMessage(starter)} style={{ flex: '0 0 auto', border: '1px solid #29415f', background: '#10233a', color: '#bfdbfe', borderRadius: 999, padding: '8px 11px', fontSize: 11, cursor: sending ? 'wait' : 'pointer', whiteSpace: 'nowrap' }}>{starter}</button>)}
+        </div>
+        <form onSubmit={event => { event.preventDefault(); sendMessage() }} style={{ display: 'flex', alignItems: 'flex-end', gap: 8, background: '#102033', border: '1px solid #34516f', borderRadius: 17, padding: 7, boxShadow: '0 10px 30px rgba(0,0,0,.2)' }}>
+          <textarea ref={inputRef} value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); sendMessage() } }} rows={1} maxLength={2000} placeholder="Say something to the tech team…" aria-label="Message the tech community" style={{ flex: 1, minWidth: 0, resize: 'none', maxHeight: 120, border: 0, outline: 0, background: 'transparent', color: '#f8fafc', padding: '10px 8px', font: 'inherit', fontSize: 13, lineHeight: 1.5 }} />
+          <button type="submit" disabled={sending || !draft.trim()} aria-label="Send message" style={{ width: 43, height: 43, flex: '0 0 43px', border: 0, borderRadius: 13, background: sending || !draft.trim() ? '#334155' : '#2563eb', color: '#fff', fontSize: 18, cursor: sending || !draft.trim() ? 'not-allowed' : 'pointer' }}>➤</button>
+        </form>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '8px 3px 0' }}>
+          <span style={{ fontSize: 10, color: '#64748b' }}>Enter to send · Shift + Enter for a new line</span>
+          <button type="button" onClick={clearChat} style={{ border: 0, background: 'transparent', color: '#7f9ab8', fontSize: 10, cursor: 'pointer' }}>Reset conversation</button>
+        </div>
+      </section>
+    </main>
   )
 }
