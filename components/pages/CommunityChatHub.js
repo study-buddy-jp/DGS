@@ -16,7 +16,7 @@ export default function CommunityChatHub({onBack}) {
  const [typingPeers,setTypingPeers]=useState([]),[recording,setRecording]=useState(false)
  const [notifications,setNotifications]=useState([]),[unreadCount,setUnreadCount]=useState(0),[notificationsOpen,setNotificationsOpen]=useState(false),[notificationOffset,setNotificationOffset]=useState(0),[notificationsHasMore,setNotificationsHasMore]=useState(false),[notificationLoadingMore,setNotificationLoadingMore]=useState(false)
  const [reportTarget,setReportTarget]=useState(null),[reportReason,setReportReason]=useState(''),[reporting,setReporting]=useState(false)
- const recorderRef=useRef(null),recordingStreamRef=useRef(null),recordedChunksRef=useRef([]),typingTimerRef=useRef(null),recordingTargetRef=useRef(null)
+ const recorderRef=useRef(null),recordingStreamRef=useRef(null),recordedChunksRef=useRef([]),typingTimerRef=useRef(null),recordingTargetRef=useRef(null),notificationLoadingMoreRef=useRef(false)
 
  const refreshPeople=useCallback(async(q='')=>{
   const [d,i]=await Promise.all([post('/community/chat/directory',{query:q}),post('/community/inbox',{})])
@@ -35,7 +35,9 @@ export default function CommunityChatHub({onBack}) {
   setNotifications(current=>{
    if(!append)return items
    const seen=new Set(current.map(item=>String(item.id)))
-   return [...current,...items.filter(item=>!seen.has(String(item.id)))]
+   const unique=[]
+   for(const item of items){const id=String(item.id);if(seen.has(id))continue;seen.add(id);unique.push(item)}
+   return [...current,...unique]
   })
   if(!append)setUnreadCount(Number(r.unread_count||0))
   setNotificationOffset(offset+items.length)
@@ -163,7 +165,7 @@ export default function CommunityChatHub({onBack}) {
  function report(type,username='',messageId=''){setReportTarget({type,username,messageId,groupId:group?.id||''});setReportReason('')}
  async function submitReport(event){event.preventDefault();if(!reportTarget||!reportReason.trim())return;setReporting(true);setError('');try{const r=await post('/community/chat/report',{report_type:reportTarget.type,username:reportTarget.username,group_id:reportTarget.groupId,message_id:reportTarget.messageId,reason:reportReason.trim()});if(r?.ok===false)throw new Error(r.error||'Report failed.');setReportTarget(null);setReportReason('');setNotice('Report sent privately to DGS moderators.')}catch(e){setError(e.message||'Report failed.')}finally{setReporting(false)}}
  async function markAllNotificationsRead(){if(!unreadCount)return;try{const r=await post('/community/notifications/read',{});if(r?.ok===false)throw new Error(r.error||'Could not mark notifications as read.');setNotifications(current=>current.map(item=>({...item,read_ts:item.read_ts||Math.floor(Date.now()/1000)})));setUnreadCount(0)}catch(e){setError(e.message||'Could not mark notifications as read.')}}
- async function loadOlderNotifications(){if(notificationLoadingMore||!notificationsHasMore)return;setNotificationLoadingMore(true);try{await refreshNotifications(notificationOffset,true)}catch(e){setError(e.message||'Could not load older notifications.')}finally{setNotificationLoadingMore(false)}}
+ async function loadOlderNotifications(){if(notificationLoadingMoreRef.current||!notificationsHasMore)return;notificationLoadingMoreRef.current=true;setNotificationLoadingMore(true);try{await refreshNotifications(notificationOffset,true)}catch(e){setError(e.message||'Could not load older notifications.')}finally{notificationLoadingMoreRef.current=false;setNotificationLoadingMore(false)}}
  async function openNotification(item){try{if(!item.read_ts){const r=await post('/community/notifications/read',{ids:[item.id]});if(r?.ok===false)throw new Error(r.error||'Could not mark notification as read.');setNotifications(current=>current.map(n=>n.id===item.id?{...n,read_ts:Math.floor(Date.now()/1000)}:n));setUnreadCount(v=>Math.max(0,v-1))}setNotificationsOpen(false);if(item.actor?.username){setTab('people');openPerson({username:item.actor.username,display_name:item.actor.display_name,avatar_url:item.actor.avatar_url})}}catch(e){setError(e.message||'Could not open notification.')}}
  useEffect(()=>{if(!notificationsOpen&&!reportTarget&&!createOpen)return;const onKeyDown=event=>{if(event.key!=='Escape')return;if(reportTarget)setReportTarget(null);else if(createOpen)setCreateOpen(false);else setNotificationsOpen(false)};window.addEventListener('keydown',onKeyDown);return()=>window.removeEventListener('keydown',onKeyDown)},[notificationsOpen,reportTarget,createOpen])
  async function block(p){if(!window.confirm('Block @'+p.username+'? Neither of you will be able to message the other.'))return;const r=await post('/community/chat/block',{username:p.username});if(r?.ok===false)setError(r.error||'Could not block member.');else{setNotice('Member blocked.');setPerson(null);setMessages([]);refreshPeople()}}
