@@ -10,7 +10,7 @@ export default function CommunityChatHub({onBack}) {
  const [tab,setTab]=useState('people'),[query,setQuery]=useState(''),[members,setMembers]=useState([]),[inbox,setInbox]=useState([])
  const [groups,setGroups]=useState([]),[discover,setDiscover]=useState([]),[invites,setInvites]=useState([])
  const [person,setPerson]=useState(null),[group,setGroup]=useState(null),[messages,setMessages]=useState([]),[groupMembers,setGroupMembers]=useState([])
- const [draft,setDraft]=useState(''),[loading,setLoading]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
+ const [draft,setDraft]=useState(''),[loading,setLoading]=useState(false),[sending,setSending]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
  const [createOpen,setCreateOpen]=useState(false),[groupName,setGroupName]=useState(''),[description,setDescription]=useState(''),[visibility,setVisibility]=useState('private')
  const [inviteName,setInviteName]=useState(''),[showMembers,setShowMembers]=useState(false),[replyTo,setReplyTo]=useState(null)
  const [typingPeers,setTypingPeers]=useState([]),[recording,setRecording]=useState(false),[swipingMessageId,setSwipingMessageId]=useState(null),[swipeOffset,setSwipeOffset]=useState(0)
@@ -74,16 +74,32 @@ export default function CommunityChatHub({onBack}) {
  useEffect(()=>()=>{if(typingTimerRef.current)window.clearTimeout(typingTimerRef.current);if(recorderRef.current&&recorderRef.current.state!=='inactive'){recorderRef.current.onstop=null;recorderRef.current.stop()}recordingStreamRef.current?.getTracks().forEach(track=>track.stop());recordingTargetRef.current=null},[])
 
  async function send(){
-  const text=draft.trim();if(!text||loading)return;setLoading(true);setError('')
+  const text=draft.trim()
+  if(!text||sending||(!person&&!group))return
+  const target=person?{type:'person',username:person.username}:{type:'group',id:group.id}
+  setSending(true);setError('')
   if(typingTimerRef.current)window.clearTimeout(typingTimerRef.current)
   if(person)post('/community/chat/typing',{peer_username:person.username,is_typing:false}).catch(()=>{})
   if(group)post('/community/chat/typing',{group_id:group.id,is_typing:false}).catch(()=>{})
   setTypingPeers([])
   try{
-   if(person){const r=await post('/community/messages/send',{peer_username:person.username,text});if(r?.ok===false)throw new Error(r.error||'Message could not be sent.');setMessages(v=>[...v,{id:'local-'+Date.now(),text,created_ts:Math.floor(Date.now()/1000),is_mine:true}])}
-   else if(group){const r=await post('/community/chat/groups/send',{group_id:group.id,text,reply_to:replyTo?{id:replyTo.id,speaker:replyTo.speaker,text:replyTo.text}:null});if(r?.ok===false)throw new Error(r.error||'Message could not be sent.');const m=await post('/community/chat/groups/messages',{group_id:group.id});setMessages(m.messages||[])}
-   setDraft('');setReplyTo(null);refreshPeople()
-  }catch(e){setError(e.message)}finally{setLoading(false)}
+   if(target.type==='person'){
+    const sent=await post('/community/messages/send',{peer_username:target.username,text})
+    if(sent?.ok===false)throw new Error(sent.error||'Message could not be sent.')
+    const refreshed=await post('/community/messages/list',{peer_username:target.username})
+    if(refreshed?.ok===false)throw new Error(refreshed.error||'Message sent, but the conversation could not refresh.')
+    if(person?.username===target.username)setMessages(refreshed.messages||[])
+   }else{
+    const sent=await post('/community/chat/groups/send',{group_id:target.id,text,reply_to:replyTo?{id:replyTo.id,speaker:replyTo.speaker,text:replyTo.text}:null})
+    if(sent?.ok===false)throw new Error(sent.error||'Message could not be sent.')
+    const refreshed=await post('/community/chat/groups/messages',{group_id:target.id})
+    if(refreshed?.ok===false)throw new Error(refreshed.error||'Message sent, but the group could not refresh.')
+    if(group?.id===target.id)setMessages(refreshed.messages||[])
+   }
+   setDraft('');setReplyTo(null)
+   refreshPeople().catch(()=>{})
+  }catch(e){setError(e.message||'Message could not be sent.')}
+  finally{setSending(false)}
  }
  async function createGroup(e){
   e.preventDefault();setLoading(true);setError('')
@@ -257,7 +273,7 @@ export default function CommunityChatHub({onBack}) {
      <div style={{padding:9,borderTop:'1px solid #26394e',background:'#0b1929'}}>
       {replyTo&&<div style={{display:'flex',alignItems:'stretch',gap:8,padding:'8px 10px',marginBottom:7,borderLeft:'3px solid #7dd3fc',borderRadius:8,background:'#10243a'}}><div style={{minWidth:0,flex:1,overflow:'hidden'}}><b style={{display:'block',fontSize:9,color:'#bae6fd',marginBottom:3}}>Replying to {replyTo.speaker||'member'}</b><div style={{fontSize:10,color:'#c5d6e8',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{replyTo.text||'Attachment'}</div></div><button type="button" onClick={()=>setReplyTo(null)} aria-label="Cancel reply" style={tiny}>×</button></div>}
       {typingPeers.length>0&&<div style={{fontSize:10,color:'#7dd3fc',padding:'2px 4px 6px'}}>{typingPeers.join(', ')} {typingPeers.length===1?'is typing…':'are typing…'}</div>}
-      <div style={{display:'flex',gap:6,alignItems:'flex-end',flexWrap:'wrap'}}><button type="button" onClick={recording?stopVoiceNote:startVoiceNote} disabled={loading} style={{...btn,background:recording?'#7f1d1d':'#142b43',color:recording?'#fee2e2':'#dbeafe'}}>{recording?'■ Stop':'🎙 Voice'}</button><label style={{...btn,padding:'9px 10px',cursor:'pointer'}} title="Attach a photo, video or document">＋<input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime,application/pdf,text/plain,text/csv,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation" onChange={uploadAttachment} disabled={loading} style={{display:'none'}}/></label><textarea ref={composerRef} rows={1} value={draft} onChange={e=>handleComposerChange(e.target.value)} onBlur={()=>{if(typingTimerRef.current)window.clearTimeout(typingTimerRef.current);if(person)post('/community/chat/typing',{peer_username:person.username,is_typing:false}).catch(()=>{});if(group)post('/community/chat/typing',{group_id:group.id,is_typing:false}).catch(()=>{})}} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}}} placeholder={group?'Message this group…':'Write a private message…'} style={{...field,flex:'1 1 180px',minWidth:0,minHeight:40,maxHeight:120,resize:'none',overflowY:'auto',lineHeight:1.45}}/>{group&&<button onClick={askAI} disabled={loading||!draft.trim()} style={{...btn,background:'#174b62'}}>Ask AI</button>}<button onClick={send} disabled={loading||!draft.trim()} style={{...btn,background:'#145c58'}}>Send</button></div>
+      <div style={{display:'flex',gap:6,alignItems:'flex-end',flexWrap:'wrap'}}><button type="button" onClick={recording?stopVoiceNote:startVoiceNote} disabled={loading} style={{...btn,background:recording?'#7f1d1d':'#142b43',color:recording?'#fee2e2':'#dbeafe'}}>{recording?'■ Stop':'🎙 Voice'}</button><label style={{...btn,padding:'9px 10px',cursor:'pointer'}} title="Attach a photo, video or document">＋<input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime,application/pdf,text/plain,text/csv,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation" onChange={uploadAttachment} disabled={loading} style={{display:'none'}}/></label><textarea ref={composerRef} rows={1} value={draft} onChange={e=>handleComposerChange(e.target.value)} onBlur={()=>{if(typingTimerRef.current)window.clearTimeout(typingTimerRef.current);if(person)post('/community/chat/typing',{peer_username:person.username,is_typing:false}).catch(()=>{});if(group)post('/community/chat/typing',{group_id:group.id,is_typing:false}).catch(()=>{})}} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}}} placeholder={group?'Message this group…':'Write a private message…'} style={{...field,flex:'1 1 180px',minWidth:0,minHeight:40,maxHeight:120,resize:'none',overflowY:'auto',lineHeight:1.45}}/>{group&&<button onClick={askAI} disabled={loading||!draft.trim()} style={{...btn,background:'#174b62'}}>Ask AI</button>}<button type="button" onClick={send} disabled={sending||loading||!draft.trim()||(!person&&!group)} aria-label="Send message" style={{...btn,background:'#0f766e',minWidth:76,opacity:sending?0.75:1}}>{sending?'Sending…':'Send ➤'}</button></div>
       {group&&group.role==='owner'&&<div style={{textAlign:'right',marginTop:6}}><button onClick={()=>manage('archive')} style={{...btn,color:'#fca5a5'}}>Archive group</button></div>}
       {group&&group.role!=='owner'&&<div style={{textAlign:'right',marginTop:6}}><button onClick={()=>manage('leave')} style={btn}>Leave group</button></div>}
      </div>
