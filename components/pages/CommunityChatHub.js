@@ -13,7 +13,8 @@ export default function CommunityChatHub({onBack}) {
  const [draft,setDraft]=useState(''),[loading,setLoading]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
  const [createOpen,setCreateOpen]=useState(false),[groupName,setGroupName]=useState(''),[description,setDescription]=useState(''),[visibility,setVisibility]=useState('private')
  const [inviteName,setInviteName]=useState(''),[showMembers,setShowMembers]=useState(false),[replyTo,setReplyTo]=useState(null)
- const [typingPeers,setTypingPeers]=useState([]),[recording,setRecording]=useState(false)
+ const [typingPeers,setTypingPeers]=useState([]),[recording,setRecording]=useState(false),[swipingMessageId,setSwipingMessageId]=useState(null),[swipeOffset,setSwipeOffset]=useState(0)
+ const swipeRef=useRef(null),composerRef=useRef(null)
  const [notifications,setNotifications]=useState([]),[unreadCount,setUnreadCount]=useState(0),[notificationsOpen,setNotificationsOpen]=useState(false),[notificationOffset,setNotificationOffset]=useState(0),[notificationsHasMore,setNotificationsHasMore]=useState(false),[notificationLoadingMore,setNotificationLoadingMore]=useState(false)
  const [reportTarget,setReportTarget]=useState(null),[reportReason,setReportReason]=useState(''),[reporting,setReporting]=useState(false)
  const recorderRef=useRef(null),recordingStreamRef=useRef(null),recordedChunksRef=useRef([]),typingTimerRef=useRef(null),recordingTargetRef=useRef(null),notificationLoadingMoreRef=useRef(false)
@@ -152,6 +153,31 @@ export default function CommunityChatHub({onBack}) {
   if(recorder&&recorder.state!=='inactive')recorder.stop()
   setRecording(false)
  }
+ function handleSwipeStart(event,message){
+  if(!group)return
+  swipeRef.current={id:message.id,startX:event.clientX,startY:event.clientY,offset:0}
+  setSwipingMessageId(message.id);setSwipeOffset(0)
+ }
+ function handleSwipeMove(event,message){
+  const gesture=swipeRef.current
+  if(!gesture||gesture.id!==message.id)return
+  const dx=event.clientX-gesture.startX,dy=event.clientY-gesture.startY
+  if(Math.abs(dy)>Math.abs(dx)*1.15&&Math.abs(dy)>8){swipeRef.current=null;setSwipingMessageId(null);setSwipeOffset(0);return}
+  const offset=Math.max(0,Math.min(92,dx))
+  gesture.offset=offset;setSwipeOffset(offset)
+ }
+ function handleSwipeEnd(message){
+  const gesture=swipeRef.current
+  if(!gesture||gesture.id!==message.id)return
+  if(gesture.offset>=58)setReplyTo(message)
+  swipeRef.current=null;setSwipeOffset(0);setSwipingMessageId(null)
+ }
+ function handleComposerChange(value){
+  setDraft(value)
+  const node=composerRef.current
+  if(node){node.style.height='auto';node.style.height=Math.min(node.scrollHeight,120)+'px'}
+  handleDraftChange(value)
+ }
  function handleDraftChange(value){
   setDraft(value)
   if(!person&&!group)return
@@ -214,22 +240,23 @@ export default function CommunityChatHub({onBack}) {
      </div>}
      <div style={{flex:1,minHeight:0,overflowY:'auto',padding:13,display:'flex',flexDirection:'column',gap:9}}>
       {loading&&!messages.length&&<small style={{color:'#8298b1'}}>Loading conversation…</small>}
-      {messages.map(m=><div key={m.id} style={{alignSelf:m.is_mine?'flex-end':'flex-start',maxWidth:'min(82%,560px)',background:m.is_mine?'#1d4ed8':m.is_ai?'#183b45':'#14263a',border:'1px solid #29415f',borderRadius:13,padding:'9px 11px',overflowWrap:'anywhere'}}>
+      {messages.map(m=><div key={m.id} style={{alignSelf:m.is_mine?'flex-end':'flex-start',width:'fit-content',minWidth:0,maxWidth:'min(82%,560px)',transform:swipingMessageId===m.id?'translateX('+swipeOffset+'px)':'translateX(0)',transition:swipingMessageId===m.id?'none':'transform 180ms cubic-bezier(.2,.8,.2,1)',touchAction:'pan-y',boxSizing:'border-box',background:m.is_mine?'#1d4ed8':m.is_ai?'#183b45':'#14263a',border:'1px solid #29415f',borderRadius:13,padding:'9px 11px',overflowWrap:'anywhere'}}
+       onPointerDown={event=>handleSwipeStart(event,m)} onPointerMove={event=>handleSwipeMove(event,m)} onPointerUp={()=>handleSwipeEnd(m)} onPointerCancel={()=>{swipeRef.current=null;setSwipeOffset(0);setSwipingMessageId(null)}}>
        <b style={{display:'block',fontSize:9,color:m.is_ai?'#7dd3fc':'#b8d0e7',marginBottom:4}}>{m.speaker||(m.is_mine?'You':person?.display_name||'Member')}</b>
-       {m.reply_to&&<div style={{borderLeft:'2px solid #7dd3fc',paddingLeft:7,marginBottom:5,fontSize:10}}>{m.reply_to.speaker}: {m.reply_to.text}</div>}
-       {m.text&&<div style={{fontSize:12,lineHeight:1.5,whiteSpace:'pre-wrap'}}>{m.text}</div>}
-       {m.media_url&&m.media_type==='audio'&&<audio src={m.media_url} controls preload="none" style={{display:'block',width:'min(100%,280px)',marginTop:7}}/>}
-       {m.media_url&&m.media_type==='image'&&<img src={m.media_url} alt="Shared image" style={{display:'block',maxWidth:'100%',maxHeight:260,objectFit:'contain',borderRadius:8,marginTop:7}}/>}
-       {m.media_url&&m.media_type==='video'&&<video src={m.media_url} controls playsInline style={{display:'block',maxWidth:'100%',maxHeight:260,borderRadius:8,marginTop:7}}/>}
-       {m.media_url&&m.media_type==='file'&&<a href={m.media_url} target="_blank" rel="noreferrer" download={m.file_name||true} style={{display:'inline-flex',gap:7,alignItems:'center',marginTop:7,padding:'8px 10px',borderRadius:8,background:'#0b3147',color:'#bae6fd',fontSize:11,textDecoration:'none',overflowWrap:'anywhere'}}>📎 {m.file_name||'Download attachment'}</a>}
-       <div style={{display:'flex',justifyContent:'flex-end',gap:8,marginTop:5}}><small style={{fontSize:8,color:'#9bb3ca'}}>{m.created_ts?new Date(m.created_ts*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):''}</small>{group&&<button onClick={()=>setReplyTo(m)} style={tiny}>Reply</button>}{!m.is_mine&&<button onClick={()=>report('message',person?.username||'',m.id)} style={tiny}>Report</button>}</div>
+       {m.reply_to&&<div style={{borderLeft:'3px solid #7dd3fc',borderRadius:'5px 8px 8px 5px',background:'#07182766',padding:'7px 9px',marginBottom:7,fontSize:10,overflowWrap:'anywhere'}}><b style={{display:'block',fontSize:9,color:'#bae6fd',marginBottom:3}}>{m.reply_to.speaker||'Message'}</b><span style={{whiteSpace:'pre-wrap'}}>{m.reply_to.text||'Attachment'}</span></div>}
+       {m.text&&<div style={{fontSize:12,lineHeight:1.5,whiteSpace:'pre-wrap',overflowWrap:'anywhere',minWidth:0}}>{m.text}</div>}
+       {m.media_url&&m.media_type==='audio'&&<audio src={m.media_url} controls preload="none" style={{display:'block',width:'min(100%,280px)',maxWidth:'100%',marginTop:7}}/>}
+       {m.media_url&&m.media_type==='image'&&<img src={m.media_url} alt="Shared image" style={{display:'block',width:'auto',maxWidth:'100%',maxHeight:260,objectFit:'contain',borderRadius:8,marginTop:7}}/>}
+       {m.media_url&&m.media_type==='video'&&<video src={m.media_url} controls playsInline style={{display:'block',width:'auto',maxWidth:'100%',maxHeight:260,borderRadius:8,marginTop:7}}/>}
+       {m.media_url&&m.media_type==='file'&&<a href={m.media_url} target="_blank" rel="noreferrer" download={m.file_name||true} style={{display:'inline-flex',gap:7,alignItems:'center',marginTop:7,padding:'8px 10px',borderRadius:8,background:'#0b3147',color:'#bae6fd',fontSize:11,textDecoration:'none',overflowWrap:'anywhere',maxWidth:'100%',boxSizing:'border-box'}}>📎 {m.file_name||'Download attachment'}</a>}
+       <div style={{display:'flex',justifyContent:'flex-end',marginTop:5}}><small style={{fontSize:8,color:'#9bb3ca'}}>{m.created_ts?new Date(m.created_ts*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):''}</small></div>
       </div>)}
       {!messages.length&&!loading&&<div style={{margin:'auto',textAlign:'center',color:'#8298b1',fontSize:12}}>Start the conversation. Keep it respectful and helpful.</div>}
      </div>
      <div style={{padding:9,borderTop:'1px solid #26394e',background:'#0b1929'}}>
-      {replyTo&&<div style={{fontSize:10,color:'#9fc4e8',marginBottom:5}}>Replying to {replyTo.speaker||'member'} <button onClick={()=>setReplyTo(null)} style={btn}>Cancel</button></div>}
+      {replyTo&&<div style={{display:'flex',alignItems:'stretch',gap:8,padding:'8px 10px',marginBottom:7,borderLeft:'3px solid #7dd3fc',borderRadius:8,background:'#10243a'}}><div style={{minWidth:0,flex:1,overflow:'hidden'}}><b style={{display:'block',fontSize:9,color:'#bae6fd',marginBottom:3}}>Replying to {replyTo.speaker||'member'}</b><div style={{fontSize:10,color:'#c5d6e8',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{replyTo.text||'Attachment'}</div></div><button type="button" onClick={()=>setReplyTo(null)} aria-label="Cancel reply" style={tiny}>×</button></div>}
       {typingPeers.length>0&&<div style={{fontSize:10,color:'#7dd3fc',padding:'2px 4px 6px'}}>{typingPeers.join(', ')} {typingPeers.length===1?'is typing…':'are typing…'}</div>}
-      <div style={{display:'flex',gap:6,alignItems:'center'}}><button type="button" onClick={recording?stopVoiceNote:startVoiceNote} disabled={loading} style={{...btn,background:recording?'#7f1d1d':'#142b43',color:recording?'#fee2e2':'#dbeafe'}}>{recording?'■ Stop':'🎙 Voice'}</button><label style={{...btn,padding:'9px 10px',cursor:'pointer'}} title="Attach a photo, video or document">＋<input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime,application/pdf,text/plain,text/csv,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation" onChange={uploadAttachment} disabled={loading} style={{display:'none'}}/></label><input value={draft} onChange={e=>handleDraftChange(e.target.value)} onBlur={()=>{if(typingTimerRef.current)window.clearTimeout(typingTimerRef.current);if(person)post('/community/chat/typing',{peer_username:person.username,is_typing:false}).catch(()=>{});if(group)post('/community/chat/typing',{group_id:group.id,is_typing:false}).catch(()=>{})}} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}}} placeholder={group?'Message this group…':'Write a private message…'} style={{...field,flex:1,minWidth:0}}/>{group&&<button onClick={askAI} disabled={loading||!draft.trim()} style={{...btn,background:'#174b62'}}>Ask AI</button>}<button onClick={send} disabled={loading||!draft.trim()} style={{...btn,background:'#145c58'}}>Send</button></div>
+      <div style={{display:'flex',gap:6,alignItems:'flex-end',flexWrap:'wrap'}}><button type="button" onClick={recording?stopVoiceNote:startVoiceNote} disabled={loading} style={{...btn,background:recording?'#7f1d1d':'#142b43',color:recording?'#fee2e2':'#dbeafe'}}>{recording?'■ Stop':'🎙 Voice'}</button><label style={{...btn,padding:'9px 10px',cursor:'pointer'}} title="Attach a photo, video or document">＋<input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime,application/pdf,text/plain,text/csv,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation" onChange={uploadAttachment} disabled={loading} style={{display:'none'}}/></label><textarea ref={composerRef} rows={1} value={draft} onChange={e=>handleComposerChange(e.target.value)} onBlur={()=>{if(typingTimerRef.current)window.clearTimeout(typingTimerRef.current);if(person)post('/community/chat/typing',{peer_username:person.username,is_typing:false}).catch(()=>{});if(group)post('/community/chat/typing',{group_id:group.id,is_typing:false}).catch(()=>{})}} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}}} placeholder={group?'Message this group…':'Write a private message…'} style={{...field,flex:'1 1 180px',minWidth:0,minHeight:40,maxHeight:120,resize:'none',overflowY:'auto',lineHeight:1.45}}/>{group&&<button onClick={askAI} disabled={loading||!draft.trim()} style={{...btn,background:'#174b62'}}>Ask AI</button>}<button onClick={send} disabled={loading||!draft.trim()} style={{...btn,background:'#145c58'}}>Send</button></div>
       {group&&group.role==='owner'&&<div style={{textAlign:'right',marginTop:6}}><button onClick={()=>manage('archive')} style={{...btn,color:'#fca5a5'}}>Archive group</button></div>}
       {group&&group.role!=='owner'&&<div style={{textAlign:'right',marginTop:6}}><button onClick={()=>manage('leave')} style={btn}>Leave group</button></div>}
      </div>
