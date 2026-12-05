@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { post } from '../../lib/api'
 import { useApp } from '../../lib/context'
 import CommunityChatHub from './CommunityChatHub'
+import SpecialistChat from './SpecialistChat'
 
 const STORAGE_KEY = 'dgs_tech_community_v1'
 const MEMBERS = [
@@ -43,6 +44,7 @@ export default function LearnPage() {
   const storageKey = user?.email ? `${STORAGE_KEY}:${user.email.toLowerCase()}` : STORAGE_KEY
   const [messages, setMessages] = useState([])
   const [showCommunityHub, setShowCommunityHub] = useState(false)
+  const [activeSpecialist, setActiveSpecialist] = useState(null)
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
   const [composerFocused, setComposerFocused] = useState(false)
@@ -262,7 +264,7 @@ export default function LearnPage() {
               <button type="button" onClick={event => { const rect = event.currentTarget.getBoundingClientRect(); setMembersPlacement(window.innerHeight - rect.bottom < 340 && rect.top > 340 ? 'up' : 'down'); setShowMembers(value => !value) }} aria-label="Toggle community members" aria-expanded={showMembers} aria-controls="dgs-wa-members-panel" style={{ border: '1px solid #30465e', background: showMembers ? '#17483f' : '#14263a', color: '#cfe4ff', borderRadius: 9, padding: '7px 10px', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>👥 {MEMBERS.length} {showMembers ? '▴' : '▾'}</button>
               {showMembers && <div id="dgs-wa-members-panel" className={`dgs-wa-members-popover ${membersPlacement === 'up' ? 'is-up' : ''}`} role="dialog" aria-label="Community members">
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '11px 13px', borderBottom: '1px solid #26394e' }}><div><div style={{ color: '#f1f5f9', fontSize: 12, fontWeight: 850 }}>Community members</div><div style={{ color: '#8198b0', fontSize: 10, marginTop: 2 }}>{MEMBERS.length} AI technology specialists</div></div><button type="button" onClick={() => setShowMembers(false)} aria-label="Close members panel" style={{ border: '1px solid #36506a', background: '#14263a', color: '#dbeafe', borderRadius: 8, width: 28, height: 28, cursor: 'pointer', fontSize: 17, lineHeight: 1 }}>×</button></div>
-                <div className="dgs-wa-members-list">{MEMBERS.map(member => <div key={member.id} style={{ border: '1px solid #29415f', background: '#10233a', borderRadius: 10, padding: '9px' }}><div style={{ fontSize: 11, fontWeight: 850, color: member.color }}>{member.emoji} {member.id}</div><div style={{ fontSize: 10, color: '#8da4be', marginTop: 3 }}>{member.role}</div></div>)}</div>
+                <div className="dgs-wa-members-list">{MEMBERS.map(member => <button type="button" key={member.id} onClick={() => { setActiveSpecialist(member); setShowMembers(false) }} aria-label={'Open private chat with ' + member.id} style={{ border: '1px solid #29415f', background: '#10233a', borderRadius: 10, padding: '9px', textAlign: 'left', cursor: 'pointer', color: '#e5edf8' }}><div style={{ fontSize: 11, fontWeight: 850, color: member.color }}>{member.emoji} {member.id}</div><div style={{ fontSize: 10, color: '#8da4be', marginTop: 3 }}>{member.role}</div><div style={{ fontSize: 9, color: '#7dd3fc', marginTop: 5 }}>Private chat →</div></button>)}</div>
               </div>}
             </div>
             <button type="button" onClick={() => setShowToolbox(value => !value)} aria-label="Show technology toolkits" style={{ border: '1px solid #30465e', background: '#14263a', color: '#cfe4ff', borderRadius: 9, padding: '7px 10px', fontSize: 12, cursor: 'pointer' }}>🧰</button>
@@ -309,6 +311,7 @@ export default function LearnPage() {
               {message.replyTo && <div style={{ background: '#0c1a2a', borderLeft: '3px solid #60a5fa', padding: '5px 8px', fontSize: 10, color: '#9eb6d1' }}>↪ {message.replyTo.speaker}: {message.replyTo.text}</div>}
               <div className={`dgs-wa-message-bubble ${isYou ? 'is-sender' : ''}`} style={{ background: isYou ? '#2563eb' : '#182a3d', border: '1px solid ' + (isYou ? '#3b82f6' : '#2b4056'), borderRadius: isYou ? '15px 15px 4px 15px' : '15px 15px 15px 4px', padding: '9px 11px 7px', fontSize: 13, lineHeight: 1.58, color: '#e2e8f0', whiteSpace: 'pre-wrap' }}>{message.text}
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 5, marginTop: 6 }}>
+                  {!isYou && <button type="button" title="Read this response aloud" onClick={() => { if (window.speechSynthesis && window.SpeechSynthesisUtterance) { window.speechSynthesis.cancel(); const utterance = new window.SpeechSynthesisUtterance(message.text); window.speechSynthesis.speak(utterance) } else setError('Spoken responses are not supported by this browser.') }} style={msgAction}>🔊</button>}
                   <button type="button" title="React" onClick={() => setReactionPicker(reactionPicker === message.id ? null : message.id)} style={msgAction}>☺</button>
                   <button type="button" title="Copy" onClick={() => navigator.clipboard?.writeText(message.text)} style={msgAction}>▢</button>
                   {isYou && <button type="button" title="Delete message" onClick={() => setMessages(current => current.filter(item => item.id !== message.id))} style={msgAction}>×</button>}
@@ -338,6 +341,7 @@ export default function LearnPage() {
         </div>
       </section>
       </div>
+      {activeSpecialist && <SpecialistChat specialist={activeSpecialist} onClose={() => setActiveSpecialist(null)} />}
     </main>
   )
 }
