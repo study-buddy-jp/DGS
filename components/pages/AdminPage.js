@@ -17,6 +17,7 @@ export default function AdminPage() {
   const [error, setError] = useState('')
   const [filter, setFilter] = useState('all')
   const [search, setSearch] = useState('')
+  const [moderationFilter, setModerationFilter] = useState('open')
 
   const refresh = useCallback(async () => {
     setLoading(true)
@@ -156,11 +157,19 @@ export default function AdminPage() {
 
         <section style={{ padding: '0 16px 20px' }}>
           <h2 style={{ fontSize: 15, margin: '0 0 12px' }}>Community moderation</h2>
-          {communityReports.filter(report => report.status === 'open').length === 0 ? <div style={{ ...panel, ...muted }}>No open community reports.</div> : communityReports.filter(report => report.status === 'open').map((report, i) => <div key={report.report_id || i} style={{ ...panel, marginBottom: 8 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}><strong style={{ fontSize: 12 }}>{report.report_type || 'Community'} report</strong><span style={{ ...muted }}>{report.created_ts ? new Date(report.created_ts * 1000).toLocaleString() : ''}</span></div>
-            <div style={{ ...muted, marginTop: 5 }}>Target: {report.target_email || report.group_id || report.message_id || 'Not specified'}</div>
+          <div style={{ ...panel, marginBottom: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+            <span style={muted}>{communityReports.filter(report => report.status === 'open').length} open reports · {communityReports.length} loaded</span>
+            <select value={moderationFilter} onChange={e => setModerationFilter(e.target.value)} style={{ background: '#0f172a', color: '#f1f5f9', border: '1px solid #475569', borderRadius: 9, padding: 9 }}>
+              <option value="open">Open reports</option><option value="resolved">Resolved</option><option value="dismissed">Dismissed</option><option value="all">All reports</option>
+            </select>
+          </div>
+          {communityReports.filter(report => moderationFilter === 'all' || report.status === moderationFilter).length === 0 ? <div style={{ ...panel, ...muted }}>No reports in this view.</div> : communityReports.filter(report => moderationFilter === 'all' || report.status === moderationFilter).map((report, i) => <div key={report.report_id || i} style={{ ...panel, marginBottom: 8 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}><strong style={{ fontSize: 12 }}>{report.report_type || 'Community'} report</strong><span style={{ ...muted }}>{report.created_ts ? new Date(report.created_ts * 1000).toLocaleString() : ''} · {report.status || 'open'}</span></div>
+            <div style={{ ...muted, marginTop: 5 }}>Reported by: {report.reporter_name || 'Community member'} ({report.reporter_email || 'Unknown account'})</div>
+            <div style={{ ...muted, marginTop: 4 }}>Target: {report.target_name ? report.target_name + (report.target_username ? ' · @' + report.target_username : '') : report.target_email || report.group_name || report.group_id || report.message_id || 'Not specified'}</div>
+            {report.group_name && <div style={{ ...muted, marginTop: 4 }}>Group: {report.group_name}</div>}
             <p style={{ fontSize: 12, lineHeight: 1.5, margin: '8px 0' }}>{report.reason}</p>
-            <div style={{ display: 'flex', gap: 7 }}><button onClick={async () => { const result = await post('/community/chat/reports/resolve', { report_id: report.report_id, decision: 'resolved' }); if (result.ok) setCommunityReports(current => current.map(item => item.report_id === report.report_id ? { ...item, status: 'resolved' } : item)); else setError(result.error || 'Could not resolve report.'); }} style={{ background: '#166534', color: '#dcfce7', border: 0, borderRadius: 8, padding: '7px 10px', fontWeight: 700, cursor: 'pointer' }}>Resolve</button><button onClick={async () => { const result = await post('/community/chat/reports/resolve', { report_id: report.report_id, decision: 'dismissed' }); if (result.ok) setCommunityReports(current => current.map(item => item.report_id === report.report_id ? { ...item, status: 'dismissed' } : item)); else setError(result.error || 'Could not dismiss report.'); }} style={{ background: '#334155', color: '#e2e8f0', border: 0, borderRadius: 8, padding: '7px 10px', fontWeight: 700, cursor: 'pointer' }}>Dismiss</button></div>
+            {report.status === 'open' && <div style={{ display: 'flex', gap: 7 }}><button onClick={async () => { const result = await post('/community/chat/reports/resolve', { report_id: report.report_id, decision: 'resolved' }); if (result.ok) setCommunityReports(current => current.map(item => item.report_id === report.report_id ? { ...item, status: 'resolved' } : item)); else setError(result.error || 'Could not resolve report.'); }} style={{ background: '#166534', color: '#dcfce7', border: 0, borderRadius: 8, padding: '7px 10px', fontWeight: 700, cursor: 'pointer' }}>Resolve</button><button onClick={async () => { const result = await post('/community/chat/reports/resolve', { report_id: report.report_id, decision: 'dismissed' }); if (result.ok) setCommunityReports(current => current.map(item => item.report_id === report.report_id ? { ...item, status: 'dismissed' } : item)); else setError(result.error || 'Could not dismiss report.'); }} style={{ background: '#334155', color: '#e2e8f0', border: 0, borderRadius: 8, padding: '7px 10px', fontWeight: 700, cursor: 'pointer' }}>Dismiss</button></div>}
           </div>)}
         </section>
       </>}
