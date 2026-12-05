@@ -13,7 +13,6 @@ import CVPage from '../components/pages/CVPage'
 import CoachingPage from '../components/pages/CoachingPage'
 import StorePage from '../components/pages/StorePage'
 import EarningsPage from '../components/pages/EarningsPage'
-import MyLearningPage from '../components/pages/MyLearningPage'
 import AdminPage from '../components/pages/AdminPage'
 import ChatbotPage from '../components/pages/ChatbotPage'
 import BusinessHubPage from '../components/pages/BusinessHubPage'
@@ -63,7 +62,7 @@ export default function App() {
       case 'market':      return <StorePage />
       case 'jobs':        return <JobsPage />
       case 'earnings':    return <EarningsPage />
-      case 'my_learning': return <MyLearningPage />
+      case 'my_learning': return <LearnPage />
       case 'admin':      return <AdminPage />
       case 'chatbot':   return <ChatbotPage mode="my-bots" />
       case 'my_bots': return <ChatbotPage mode="my-bots" />
