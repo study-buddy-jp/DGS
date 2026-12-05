@@ -1,7 +1,9 @@
 'use client'
 import { useEffect, useState } from 'react'
+import { useApp } from '../lib/context'
 
 export default function PWAInstallPrompt() {
+  const { page } = useApp()
   const [installPrompt, setInstallPrompt] = useState(null)
   const [installed, setInstalled] = useState(false)
   const [showHelp, setShowHelp] = useState(false)
@@ -40,9 +42,9 @@ export default function PWAInstallPrompt() {
     }
   }, [])
 
-  if (installed || (platform === 'other' && !installPrompt)) return null
+  if (installed || ['chats', 'learn', 'my_learning'].includes(page) || (platform === 'other' && !installPrompt)) return null
 
-  const install = async () => {
+  async function install() {
     if (installPrompt) {
       try {
         await installPrompt.prompt()
@@ -58,6 +60,13 @@ export default function PWAInstallPrompt() {
     }
     setShowHelp(value => !value)
   }
+
+  useEffect(() => {
+    if (!['chats', 'learn', 'my_learning'].includes(page)) return
+    const openInstall = () => { install() }
+    window.addEventListener('dgs-install-app', openInstall)
+    return () => window.removeEventListener('dgs-install-app', openInstall)
+  }, [page, installPrompt, platform])
 
   const isAndroid = platform === 'android'
   const helpTitle = isAndroid ? 'Install DGS on Android' : 'Add DGS to your Home Screen'
@@ -92,7 +101,7 @@ export default function PWAInstallPrompt() {
           cursor: 'pointer',
         }}
       >
-        <span aria-hidden>↓</span> Install DGS App
+        <span aria-hidden>↓</span> Install
       </button>
 
       {showHelp && (
