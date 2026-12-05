@@ -211,19 +211,19 @@ export default function LearnPage() {
               <div style={{ fontSize: 10, color: '#7dd3fc', marginTop: 3 }}>24 AI specialists · Group conversation</div>
             </div>
             <button type="button" onClick={() => window.dispatchEvent(new Event('dgs-install-app'))} aria-label="Install DGS app" title="Install DGS" style={{ border: '1px solid #287b70', background: '#0f766e', color: '#fff', borderRadius: 10, padding: '8px 12px', fontSize: 11, fontWeight: 850, cursor: 'pointer' }}>Install</button>
-            <button type="button" onClick={() => { setShowSearch(value => !value); setSearch('') }} aria-label="Search messages" style={{ border: '1px solid #30465e', background: '#14263a', color: '#cfe4ff', borderRadius: 12, padding: '9px 11px', fontSize: 15, cursor: 'pointer' }}>⌕</button>
-            <button type="button" onClick={() => setShowMembers(value => !value)} aria-label="Show community members" style={{ border: '1px solid #30465e', background: '#14263a', color: '#cfe4ff', borderRadius: 12, padding: '9px 11px', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>👥 {MEMBERS.length}</button>
-            <button type="button" onClick={() => setShowToolbox(value => !value)} aria-label="Show technology toolkits" style={{ border: '1px solid #29415f', background: '#10233a', color: '#cfe4ff', borderRadius: 12, padding: '9px 11px', fontSize: 12, cursor: 'pointer' }}>🧰</button>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 9, flexWrap: 'nowrap' }}>
-            <label htmlFor="dgs-chat-tone" style={{ color: '#93a9c2', fontSize: 9, fontWeight: 800, letterSpacing: '.7px' }}>CONVERSATION STYLE</label>
-            <select id="dgs-chat-tone" value={tone} onChange={event => { setTone(event.target.value); try { localStorage.setItem('dgs_tech_chat_tone', event.target.value) } catch {} }} style={{ background: '#14263a', color: '#e5edf8', border: '1px solid #30465e', borderRadius: 9, padding: '7px 9px', fontSize: 11, minWidth: 0, outline: 'none' }}>
-              <option value="adaptive">Adaptive · Follows the conversation</option>
-              <option value="professional">Professional · Keep it serious</option>
-              <option value="friendly">Friendly · Keep it relaxed</option>
-              <option value="roasting">Playful · More tech banter</option>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 9 }}>
+            <button type="button" onClick={() => { setShowSearch(value => !value); setSearch('') }} aria-label="Search messages" style={{ border: '1px solid #30465e', background: '#14263a', color: '#cfe4ff', borderRadius: 9, padding: '7px 10px', fontSize: 14, cursor: 'pointer' }}>⌕</button>
+            <button type="button" onClick={() => setShowMembers(value => !value)} aria-label="Show community members" style={{ border: '1px solid #30465e', background: '#14263a', color: '#cfe4ff', borderRadius: 9, padding: '7px 10px', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>👥 {MEMBERS.length}</button>
+            <button type="button" onClick={() => setShowToolbox(value => !value)} aria-label="Show technology toolkits" style={{ border: '1px solid #30465e', background: '#14263a', color: '#cfe4ff', borderRadius: 9, padding: '7px 10px', fontSize: 12, cursor: 'pointer' }}>🧰</button>
+            <div style={{ flex: 1 }} />
+            <label htmlFor="dgs-chat-tone" style={{ color: '#93a9c2', fontSize: 9, fontWeight: 800, letterSpacing: '.5px' }}>STYLE</label>
+            <select id="dgs-chat-tone" value={tone} onChange={event => { setTone(event.target.value); try { localStorage.setItem('dgs_tech_chat_tone', event.target.value) } catch {} }} style={{ maxWidth: 168, background: '#14263a', color: '#e5edf8', border: '1px solid #30465e', borderRadius: 9, padding: '7px 8px', fontSize: 10, minWidth: 0, outline: 'none' }}>
+              <option value="adaptive">Adaptive</option>
+              <option value="professional">Professional</option>
+              <option value="friendly">Friendly</option>
+              <option value="roasting">Playful</option>
             </select>
-            
           </div>
           {showMembers && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))', gap: 8, marginTop: 13, maxHeight: 250, overflowY: 'auto' }}>
             {MEMBERS.map(member => <div key={member.id} style={{ border: '1px solid #29415f', background: '#10233a', borderRadius: 12, padding: '9px 10px' }}>
@@ -284,9 +284,9 @@ export default function LearnPage() {
 
       <section style={{ width: '100%', maxWidth: 850, margin: '0 auto', padding: '0 12px 2px' }}>
         {replyTo && <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#10233a', borderLeft: '3px solid #60a5fa', padding: '7px 9px', marginBottom: 7, borderRadius: 8 }}><span style={{ flex: 1, fontSize: 10, color: '#a9c1dc' }}>Replying to {replyTo.speaker}: {replyTo.text.slice(0, 100)}</span><button onClick={() => setReplyTo(null)} style={msgAction}>×</button></div>}
-        <div style={{ display: 'flex', gap: 7, overflowX: 'auto', paddingBottom: 7 }}>
+        {messages.length === 0 && <div style={{ display: 'flex', gap: 7, overflowX: 'auto', paddingBottom: 7 }}>
           {STARTERS.map(starter => <button key={starter} type="button" disabled={sending} onClick={() => sendMessage(starter)} style={{ flex: '0 0 auto', border: '1px solid #29415f', background: '#10233a', color: '#bfdbfe', borderRadius: 999, padding: '8px 11px', fontSize: 11, cursor: sending ? 'wait' : 'pointer', whiteSpace: 'nowrap' }}>{starter}</button>)}
-        </div>
+        </div>}
         <form onSubmit={event => { event.preventDefault(); sendMessage() }} style={{ display: 'flex', alignItems: 'flex-end', gap: 8, background: '#14263a', border: '1px solid #3b526a', borderRadius: 24, padding: '5px 6px 5px 12px', boxShadow: '0 6px 22px rgba(0,0,0,.24)' }}>
           <textarea ref={inputRef} value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); sendMessage() } }} rows={1} maxLength={2000} placeholder="Say something to the tech team…" aria-label="Message the tech community" style={{ flex: 1, minWidth: 0, resize: 'none', maxHeight: 120, border: 0, outline: 0, background: 'transparent', color: '#f8fafc', padding: '9px 4px', font: 'inherit', fontSize: 13, lineHeight: 1.45 }} />
           <button type="submit" disabled={sending || !draft.trim()} aria-label="Send message" style={{ width: 40, height: 40, flex: '0 0 40px', border: 0, borderRadius: 20, background: sending || !draft.trim() ? '#40546a' : '#0f9d8a', color: '#fff', fontSize: 18, cursor: sending || !draft.trim() ? 'not-allowed' : 'pointer' }}>➤</button>
