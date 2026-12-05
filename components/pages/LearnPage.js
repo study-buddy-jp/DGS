@@ -79,7 +79,7 @@ export default function LearnPage() {
     const message = String(value || '').trim()
     if (!message || sending) return
     const reply = replyTo
-    const contextMessage = reply ? 'Replying to ' + reply.speaker + ': ' + reply.text.slice(0, 180) + '\\n' + message : message
+    const contextMessage = reply ? 'Replying to ' + reply.speaker + ': ' + reply.text.slice(0, 180) + '\n' + message : message
     const userMessage = { id: `user-${Date.now()}`, speaker: 'You', text: message.slice(0, 2000), time: Date.now(), replyTo: reply ? { speaker: reply.speaker, text: reply.text.slice(0, 180) } : null, reactions: [] }
     const history = messages.slice(-12).map(({ speaker, text }) => ({ speaker, text }))
     setMessages(current => [...current, userMessage])
@@ -132,7 +132,7 @@ export default function LearnPage() {
   )
 
   return (
-    <main style={{ minHeight: '100dvh', background: '#08111f', color: '#e5edf8', paddingBottom: 'calc(82px + env(safe-area-inset-bottom))', display: 'flex', flexDirection: 'column' }}>
+    <main style={{ height: 'calc(100dvh - 66px)', minHeight: 420, overflow: 'hidden', background: '#08111f', color: '#e5edf8', paddingBottom: 'env(safe-area-inset-bottom)', display: 'flex', flexDirection: 'column' }}>
       <header style={{ position: 'sticky', top: 0, zIndex: 20, background: 'rgba(8,17,31,.96)', backdropFilter: 'blur(16px)', borderBottom: '1px solid #1e314a', padding: '15px 16px 12px' }}>
         <div style={{ maxWidth: 850, margin: '0 auto' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
@@ -165,7 +165,7 @@ export default function LearnPage() {
           return <div key={message.id} style={{ display: 'flex', flexDirection: isYou ? 'row-reverse' : 'row', alignItems: 'flex-end', gap: 8, marginBottom: 13 }}>
             <div aria-hidden style={{ width: 32, height: 32, flex: '0 0 32px', display: 'grid', placeItems: 'center', borderRadius: 12, background: isYou ? '#1d4ed8' : '#172b43', border: '1px solid #2c4562', fontSize: 16 }}>{isYou ? '🙂' : member?.emoji || '🧑‍💻'}</div>
             <div style={{ maxWidth: 'min(84%, 590px)', minWidth: 0 }}>
-              <div style={{ fontSize: 10, fontWeight: 800, color: isYou ? '#93c5fd' : member?.color || '#a5b4fc', margin: '0 5px 5px', textAlign: isYou ? 'right' : 'left' }}>{message.speaker}</div>
+              <div style={{ fontSize: 10, fontWeight: 800, color: isYou ? '#93c5fd' : member?.color || '#a5b4fc', margin: '0 5px 5px', textAlign: isYou ? 'right' : 'left' }}>{message.speaker} <span style={{ fontSize: 9, fontWeight: 400, color: '#647b95' }}>{new Date(message.time || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></div>
               {message.replyTo && <div style={{ background: '#0c1a2a', borderLeft: '3px solid #60a5fa', padding: '5px 8px', fontSize: 10, color: '#9eb6d1' }}>↪ {message.replyTo.speaker}: {message.replyTo.text}</div>}
               <div style={{ background: isYou ? '#173b70' : '#13243a', border: '1px solid #263e59', borderRadius: isYou ? '15px 15px 4px 15px' : '15px 15px 15px 4px', padding: '11px 13px', fontSize: 13, lineHeight: 1.65, color: '#e2e8f0', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{message.text}
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 5, marginTop: 6 }}>
