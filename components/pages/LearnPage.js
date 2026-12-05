@@ -43,6 +43,7 @@ export default function LearnPage() {
   const [messages, setMessages] = useState([])
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
+  const [composerFocused, setComposerFocused] = useState(false)
   const [tone, setTone] = useState('adaptive')
   const [typingSpeaker, setTypingSpeaker] = useState('')
   const [error, setError] = useState('')
@@ -59,31 +60,24 @@ export default function LearnPage() {
 
   useEffect(() => {
     const viewport = window.visualViewport
-    let focused = false
     const updateViewport = () => {
       const height = viewport?.height || window.innerHeight
-      const keyboardOpen = focused && (window.innerHeight - height > 100 || document.activeElement === inputRef.current)
+      const keyboardOpen = composerFocused && (window.innerHeight - height > 100 || document.activeElement === inputRef.current)
       document.documentElement.style.setProperty('--dgs-chat-visible-height', height + 'px')
       document.documentElement.style.setProperty('--dgs-chat-nav-space', keyboardOpen ? '0px' : '66px')
     }
-    const onFocus = () => { focused = true; updateViewport() }
-    const onBlur = () => { focused = false; updateViewport() }
     viewport?.addEventListener('resize', updateViewport)
     viewport?.addEventListener('scroll', updateViewport)
     window.addEventListener('resize', updateViewport)
-    inputRef.current?.addEventListener('focus', onFocus)
-    inputRef.current?.addEventListener('blur', onBlur)
     updateViewport()
     return () => {
       viewport?.removeEventListener('resize', updateViewport)
       viewport?.removeEventListener('scroll', updateViewport)
       window.removeEventListener('resize', updateViewport)
-      inputRef.current?.removeEventListener('focus', onFocus)
-      inputRef.current?.removeEventListener('blur', onBlur)
       document.documentElement.style.removeProperty('--dgs-chat-visible-height')
       document.documentElement.style.removeProperty('--dgs-chat-nav-space')
     }
-  }, [])
+  }, [composerFocused])
 
   function addReaction(id, emoji) {
     setMessages(current => current.map(item => {
@@ -201,7 +195,7 @@ export default function LearnPage() {
   )
 
   return (
-    <main style={{ height: 'calc(var(--dgs-chat-visible-height, 100dvh) - var(--dgs-chat-nav-space, 66px) - env(safe-area-inset-bottom))', minHeight: 300, overflow: 'hidden', background: '#08111f', color: '#e5edf8', paddingBottom: 0, boxSizing: 'border-box', display: 'flex', flexDirection: 'column' }}>
+    <main style={{ height: 'calc(var(--dgs-chat-visible-height, 100dvh) - var(--dgs-chat-nav-space, 66px) - env(safe-area-inset-bottom))', minHeight: 0, overflow: 'hidden', background: '#08111f', color: '#e5edf8', paddingBottom: 0, boxSizing: 'border-box', display: 'flex', flexDirection: 'column' }}>
       <header style={{ position: 'sticky', top: 0, zIndex: 20, background: 'rgba(10, 22, 35, .97)', backdropFilter: 'blur(16px)', borderBottom: '1px solid #26394e', padding: '10px 14px 9px', boxShadow: '0 8px 24px rgba(0,0,0,.14)' }}>
         <div style={{ maxWidth: 850, margin: '0 auto' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
@@ -288,7 +282,7 @@ export default function LearnPage() {
           {STARTERS.map(starter => <button key={starter} type="button" disabled={sending} onClick={() => sendMessage(starter)} style={{ flex: '0 0 auto', border: '1px solid #29415f', background: '#10233a', color: '#bfdbfe', borderRadius: 999, padding: '8px 11px', fontSize: 11, cursor: sending ? 'wait' : 'pointer', whiteSpace: 'nowrap' }}>{starter}</button>)}
         </div>}
         <form onSubmit={event => { event.preventDefault(); sendMessage() }} style={{ display: 'flex', alignItems: 'flex-end', gap: 8, background: '#14263a', border: '1px solid #3b526a', borderRadius: 24, padding: '5px 6px 5px 12px', boxShadow: '0 6px 22px rgba(0,0,0,.24)' }}>
-          <textarea ref={inputRef} value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); sendMessage() } }} rows={1} maxLength={2000} placeholder="Say something to the tech team…" aria-label="Message the tech community" style={{ flex: 1, minWidth: 0, resize: 'none', maxHeight: 120, border: 0, outline: 0, background: 'transparent', color: '#f8fafc', padding: '9px 4px', font: 'inherit', fontSize: 13, lineHeight: 1.45 }} />
+          <textarea ref={inputRef} value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); sendMessage() } }} rows={1} maxLength={2000} onFocus={() => setComposerFocused(true)} onBlur={() => setComposerFocused(false)} placeholder="Say something to the tech team…" aria-label="Message the tech community" style={{ flex: 1, minWidth: 0, resize: 'none', maxHeight: 120, border: 0, outline: 0, background: 'transparent', color: '#f8fafc', padding: '9px 4px', font: 'inherit', fontSize: 13, lineHeight: 1.45 }} />
           <button type="submit" disabled={sending || !draft.trim()} aria-label="Send message" style={{ width: 40, height: 40, flex: '0 0 40px', border: 0, borderRadius: 20, background: sending || !draft.trim() ? '#40546a' : '#0f9d8a', color: '#fff', fontSize: 18, cursor: sending || !draft.trim() ? 'not-allowed' : 'pointer' }}>➤</button>
         </form>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 10, padding: '3px 3px 0' }}>
