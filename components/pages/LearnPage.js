@@ -46,8 +46,11 @@ export default function LearnPage() {
   const [showCommunityHub, setShowCommunityHub] = useState(false)
 
   useEffect(() => {
+    const openCommunity = () => setShowCommunityHub(true)
     const params = new URLSearchParams(window.location.search)
     if (params.get('dgsCommunity') === '1' || params.has('dgsCall')) setShowCommunityHub(true)
+    window.addEventListener('dgs-open-community', openCommunity)
+    return () => window.removeEventListener('dgs-open-community', openCommunity)
   }, [])
   const [activeSpecialist, setActiveSpecialist] = useState(null)
   const [draft, setDraft] = useState('')
