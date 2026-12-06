@@ -14,7 +14,7 @@ export default function CommunityChatHub({onBack}) {
  const [createOpen,setCreateOpen]=useState(false),[groupName,setGroupName]=useState(''),[description,setDescription]=useState(''),[visibility,setVisibility]=useState('private')
  const [inviteName,setInviteName]=useState(''),[showMembers,setShowMembers]=useState(false),[replyTo,setReplyTo]=useState(null)
  const [typingPeers,setTypingPeers]=useState([]),[recording,setRecording]=useState(false),[swipingMessageId,setSwipingMessageId]=useState(null),[swipeOffset,setSwipeOffset]=useState(0)
- const swipeRef=useRef(null),composerRef=useRef(null),messagesEndRef=useRef(null)
+ const swipeRef=useRef(null),composerRef=useRef(null),messagesEndRef=useRef(null),messageListRef=useRef(null),scrollPinnedRef=useRef(true)
  const [notifications,setNotifications]=useState([]),[unreadCount,setUnreadCount]=useState(0),[notificationsOpen,setNotificationsOpen]=useState(false),[notificationOffset,setNotificationOffset]=useState(0),[notificationsHasMore,setNotificationsHasMore]=useState(false),[notificationLoadingMore,setNotificationLoadingMore]=useState(false)
  const [reportTarget,setReportTarget]=useState(null),[reportReason,setReportReason]=useState(''),[reporting,setReporting]=useState(false),[chatMenuOpen,setChatMenuOpen]=useState(false)
  const [activeCall,setActiveCall]=useState(null),[callPhase,setCallPhase]=useState('idle'),[callError,setCallError]=useState(''),[pushEnabled,setPushEnabled]=useState(false),[callMuted,setCallMuted]=useState(false),[callCameraEnabled,setCallCameraEnabled]=useState(false),[callStarting,setCallStarting]=useState(false)
@@ -49,12 +49,12 @@ export default function CommunityChatHub({onBack}) {
   setNotificationsHasMore(items.length===30)
  },[])
  const openPerson=useCallback(async(p)=>{
-  setPerson(p);setGroup(null);setReplyTo(null);setTypingPeers([]);setError('');setLoading(true)
+  scrollPinnedRef.current=true;setPerson(p);setGroup(null);setReplyTo(null);setTypingPeers([]);setError('');setLoading(true)
   try{const r=await post('/community/messages/list',{peer_username:p.username});if(r?.ok===false)throw new Error(r.error||'Could not load conversation.');setMessages(r.messages||[])}
   catch(e){setMessages([]);setError(e.message)}finally{setLoading(false)}
  },[])
  const openGroup=useCallback(async(g)=>{
-  setGroup(g);setPerson(null);setReplyTo(null);setTypingPeers([]);setError('');setLoading(true)
+  scrollPinnedRef.current=true;setGroup(g);setPerson(null);setReplyTo(null);setTypingPeers([]);setError('');setLoading(true)
   try{
    const [m,p]=await Promise.all([post('/community/chat/groups/messages',{group_id:g.id}),post('/community/chat/groups/members',{group_id:g.id})])
    if(m?.ok===false)throw new Error(m.error||'Could not load group messages.')
@@ -66,7 +66,7 @@ export default function CommunityChatHub({onBack}) {
  useEffect(()=>{let active=true;(async()=>{try{const b=await post('/community/chat/bootstrap',{});if(b?.ok===false)throw new Error(b.error||'Could not prepare community profile.');await Promise.all([refreshPeople(),refreshGroups(),refreshNotifications()])}catch(e){if(active)setError(e.message)}})();return()=>{active=false}},[refreshPeople,refreshGroups,refreshNotifications])
  useEffect(()=>{if(tab!=='people')return;const id=window.setTimeout(()=>refreshPeople(query).catch(()=>{}),250);return()=>window.clearTimeout(id)},[query,tab,refreshPeople])
  useEffect(()=>{const node=composerRef.current;if(node){node.style.height='auto';node.style.height=Math.min(node.scrollHeight,120)+'px'}},[draft])
- useEffect(()=>{messagesEndRef.current?.scrollIntoView({behavior:'smooth',block:'end'})},[messages])
+ useEffect(()=>{if(scrollPinnedRef.current)messagesEndRef.current?.scrollIntoView({behavior:'smooth',block:'end'})},[messages])
  useEffect(()=>{const id=window.setInterval(()=>refreshNotifications().catch(()=>{}),20000);return()=>window.clearInterval(id)},[refreshNotifications])
  useEffect(()=>{if(!person&&!group)return;const id=window.setInterval(async()=>{try{
   const [m,t]=await Promise.all([
@@ -82,7 +82,7 @@ export default function CommunityChatHub({onBack}) {
   const text=draft.trim()
   if(!text||sending||(!person&&!group))return
   const target=person?{type:'person',username:person.username}:{type:'group',id:group.id}
-  setSending(true);setError('')
+  scrollPinnedRef.current=true;setSending(true);setError('')
   if(typingTimerRef.current)window.clearTimeout(typingTimerRef.current)
   if(person)post('/community/chat/typing',{peer_username:person.username,is_typing:false}).catch(()=>{})
   if(group)post('/community/chat/typing',{group_id:group.id,is_typing:false}).catch(()=>{})
@@ -392,7 +392,7 @@ export default function CommunityChatHub({onBack}) {
       <div style={{display:'flex',gap:5,marginBottom:8}}><input value={inviteName} onChange={e=>setInviteName(e.target.value)} placeholder="Invite by @username" style={{...field,flex:1}}/><button onClick={invite} style={btn}>Invite</button></div>
       {groupMembers.map(m=><div key={m.username} style={{display:'flex',alignItems:'center',gap:6,padding:4,fontSize:10}}><Avatar name={m.display_name}/><span style={{flex:1}}>{m.display_name} · {m.role}</span>{group.role==='owner'&&m.role==='member'&&<button onClick={()=>manage('promote',m.username)} style={btn}>Make mod</button>}{['owner','moderator'].includes(group.role)&&m.role==='member'&&<button onClick={()=>manage('remove',m.username)} style={btn}>Remove</button>}</div>)}
      </div>}
-     <div style={{flex:1,minHeight:0,overflowY:'auto',padding:13,display:'flex',flexDirection:'column',gap:9}}>
+     <div ref={messageListRef} onScroll={event=>{const node=event.currentTarget;scrollPinnedRef.current=node.scrollHeight-node.scrollTop-node.clientHeight<140}} style={{flex:1,minHeight:0,overflowY:'auto',padding:13,display:'flex',flexDirection:'column',gap:9}}>
       {loading&&!messages.length&&<small style={{color:'#8298b1'}}>Loading conversation…</small>}
       {messages.map(m=><div key={m.id} style={{alignSelf:m.is_mine?'flex-end':'flex-start',width:'fit-content',minWidth:0,maxWidth:'min(82%,560px)',transform:swipingMessageId===m.id?'translateX('+swipeOffset+'px)':'translateX(0)',transition:swipingMessageId===m.id?'none':'transform 180ms cubic-bezier(.2,.8,.2,1)',touchAction:'pan-y',boxSizing:'border-box',background:m.is_mine?'#1d4ed8':m.is_ai?'#183b45':'#14263a',border:'1px solid #29415f',borderRadius:13,padding:'9px 11px',overflowWrap:'anywhere'}}
        onPointerDown={event=>handleSwipeStart(event,m)} onPointerMove={event=>handleSwipeMove(event,m)} onPointerUp={()=>handleSwipeEnd(m)} onPointerCancel={()=>{swipeRef.current=null;setSwipeOffset(0);setSwipingMessageId(null)}}>
