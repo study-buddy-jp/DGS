@@ -39,7 +39,7 @@ function PageLoader() {
 }
 
 export default function App() {
-  const { page, loading, navigate } = useApp()
+  const { user, page, loading, navigate } = useApp()
   const incomingCallRef = useRef('')
   useEffect(() => {
     if (!user?.email) return
