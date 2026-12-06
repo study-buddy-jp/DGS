@@ -1,4 +1,6 @@
 'use client'
+import { useEffect, useRef } from 'react'
+import { post } from '../lib/api'
 import { useApp } from '../lib/context'
 import BottomNav from '../components/BottomNav'
 import HomePage from '../components/pages/HomePage'
@@ -38,6 +40,45 @@ function PageLoader() {
 
 export default function App() {
   const { page, loading, navigate } = useApp()
+  const incomingCallRef = useRef('')
+  useEffect(() => {
+    if (!user?.email) return
+    let active = true
+    let checking = false
+    const checkIncomingCall = async () => {
+      if (checking) return
+      checking = true
+      try {
+        const result = await post('/community/calls/current', {})
+        if (!active) return
+        const call = result?.call
+        if (call?.status === 'ringing' && !call.is_caller) {
+          if (incomingCallRef.current !== call.id) {
+            incomingCallRef.current = call.id
+            const url = new URL(window.location.href)
+            url.searchParams.set('dgsCommunity', '1')
+            url.searchParams.set('dgsCall', call.id)
+            window.history.replaceState({ ...(window.history.state || {}), dgsIncomingCall: call.id }, '', url.pathname + url.search + url.hash)
+            navigate('chats')
+            window.dispatchEvent(new Event('dgs-open-community'))
+          }
+        } else {
+          incomingCallRef.current = ''
+        }
+      } catch {
+        // A transient polling failure should not interrupt normal navigation.
+      } finally {
+        checking = false
+      }
+    }
+    checkIncomingCall()
+    const timer = window.setInterval(checkIncomingCall, 2200)
+    return () => {
+      active = false
+      window.clearInterval(timer)
+      incomingCallRef.current = ''
+    }
+  }, [user?.email, navigate])
 
   if (loading) return <PageLoader />
 
