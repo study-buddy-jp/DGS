@@ -17,8 +17,8 @@ export default function CommunityChatHub({onBack}) {
  const swipeRef=useRef(null),composerRef=useRef(null)
  const [notifications,setNotifications]=useState([]),[unreadCount,setUnreadCount]=useState(0),[notificationsOpen,setNotificationsOpen]=useState(false),[notificationOffset,setNotificationOffset]=useState(0),[notificationsHasMore,setNotificationsHasMore]=useState(false),[notificationLoadingMore,setNotificationLoadingMore]=useState(false)
  const [reportTarget,setReportTarget]=useState(null),[reportReason,setReportReason]=useState(''),[reporting,setReporting]=useState(false)
- const [activeCall,setActiveCall]=useState(null),[callPhase,setCallPhase]=useState('idle'),[callError,setCallError]=useState(''),[pushEnabled,setPushEnabled]=useState(false),[callMuted,setCallMuted]=useState(false),[callCameraEnabled,setCallCameraEnabled]=useState(false)
- const [groupCall,setGroupCall]=useState(null),[groupCallPhase,setGroupCallPhase]=useState('idle'),[groupCallError,setGroupCallError]=useState(''),[groupMuted,setGroupMuted]=useState(false),[groupCameraEnabled,setGroupCameraEnabled]=useState(false)
+ const [activeCall,setActiveCall]=useState(null),[callPhase,setCallPhase]=useState('idle'),[callError,setCallError]=useState(''),[pushEnabled,setPushEnabled]=useState(false),[callMuted,setCallMuted]=useState(false),[callCameraEnabled,setCallCameraEnabled]=useState(false),[callStarting,setCallStarting]=useState(false)
+ const [groupCall,setGroupCall]=useState(null),[groupCallPhase,setGroupCallPhase]=useState('idle'),[groupCallError,setGroupCallError]=useState(''),[groupMuted,setGroupMuted]=useState(false),[groupCameraEnabled,setGroupCameraEnabled]=useState(false),[groupCallStarting,setGroupCallStarting]=useState(false)
  const recorderRef=useRef(null),recordingStreamRef=useRef(null),recordedChunksRef=useRef([]),typingTimerRef=useRef(null),recordingTargetRef=useRef(null),notificationLoadingMoreRef=useRef(false)
  const livekitRoomRef=useRef(null),callSetupRef=useRef(''),localVideoRef=useRef(null),remoteVideoRef=useRef(null),groupRoomRef=useRef(null),groupRemoteMediaRef=useRef(null),ignoredGroupCallRef=useRef('')
  const ringtoneContextRef=useRef(null),ringtoneTimerRef=useRef(null)
@@ -269,10 +269,14 @@ export default function CommunityChatHub({onBack}) {
   }catch(e){groupRoomRef.current?.disconnect();groupRoomRef.current=null;setGroupCallError(e.message||'Could not connect to the group call.');setGroupCallPhase('incoming')}
  }
  async function startGroupCall(callType){
-  if(!group)return
-  const result=await post('/community/group-calls/start',{group_id:group.id,call_type:callType})
-  if(result?.ok===false){setGroupCallError(result.error||'Could not start the group call.');return}
-  setGroupCall({...result.call,group});await connectGroupRoom(result.call,group)
+  if(!group||groupCallStarting||groupCallPhase!=='idle')return
+  setGroupCallStarting(true);setGroupCallError('');setNotice(`Starting group ${callType} call…`)
+  try{
+   const result=await post('/community/group-calls/start',{group_id:group.id,call_type:callType})
+   if(result?.ok===false)throw new Error(result.error||'Could not start the group call.')
+   setGroupCall({...result.call,group});setNotice(`Group ${callType} call started. Connecting…`);await connectGroupRoom(result.call,group)
+  }catch(e){setGroupCallError(e.message||'Could not start the group call.');setError(e.message||'Could not start the group call.');setNotice('')}
+  finally{setGroupCallStarting(false)}
  }
  async function joinGroupCall(){const target=groupCall?.group||group;if(groupCall&&target)await connectGroupRoom(groupCall,target)}
  async function leaveGroupCall(){
@@ -307,12 +311,15 @@ export default function CommunityChatHub({onBack}) {
   }catch(e){livekitRoomRef.current?.disconnect();livekitRoomRef.current=null;setCallError(e.message||'Could not connect the call.');setCallPhase('outgoing');callSetupRef.current=''}
  }
  async function startCall(callType){
-  if(!person)return
-  if(!navigator.mediaDevices?.getUserMedia){setCallError('Voice and video calls are not supported by this browser.');return}
-  setCallError('');setCallPhase('outgoing')
-  const result=await post('/community/calls/start',{peer_username:person.username,call_type:callType})
-  if(result?.ok===false){setCallPhase('idle');setCallError(result.error||'Could not start the call.');return}
-  setActiveCall(result.call);setCallPhase('outgoing')
+  if(!person||callStarting||callPhase!=='idle')return
+  if(!navigator.mediaDevices?.getUserMedia){const message='Voice and video calls are not supported by this browser.';setCallError(message);setError(message);return}
+  setCallStarting(true);setCallError('');setError('');setNotice(`Starting ${callType} call with ${person.display_name||person.username}…`);setCallPhase('outgoing')
+  try{
+   const result=await post('/community/calls/start',{peer_username:person.username,call_type:callType})
+   if(result?.ok===false)throw new Error(result.error||'Could not start the call.')
+   setActiveCall(result.call);setCallPhase('outgoing');setNotice(`${callType==='video'?'Video':'Voice'} call ringing…`)
+  }catch(e){setCallPhase('idle');setCallError(e.message||'Could not start the call.');setError(e.message||'Could not start the call.');setNotice('')}
+  finally{setCallStarting(false)}
  }
  async function answerCall(){if(!activeCall)return;const result=await post('/community/calls/respond',{call_id:activeCall.id,decision:'accept'});if(result?.ok===false){setCallError(result.error||'Could not accept this call.');return}const accepted={...activeCall,status:'accepted',is_caller:false};setActiveCall(accepted);await connectCall(accepted,false)}
  async function toggleCallMic(){const room=livekitRoomRef.current;if(!room)return;const next=!callMuted;await room.localParticipant.setMicrophoneEnabled(!next);setCallMuted(next)}
@@ -369,8 +376,8 @@ export default function CommunityChatHub({onBack}) {
    <section style={{minWidth:0,minHeight:0,display:'flex',flexDirection:'column',background:'linear-gradient(145deg,#091827,#071321)'}}>
     {(person||group)?<>
      <div style={{padding:10,borderBottom:'1px solid #26394e',display:'flex',alignItems:'center',gap:8}}>{person&&<button type="button" onClick={()=>{setPerson(null);setMessages([]);setDraft('')}} style={btn} aria-label="Back to chats">← Chats</button>}<Avatar name={title}/><div style={{flex:1,minWidth:0}}><b style={{fontSize:13}}>{title}</b><div style={{fontSize:10,color:'#8ba4bd'}}>{group?(group.member_count||groupMembers.length)+' members · '+group.visibility+' group':'@'+person.username}</div></div>
-      {person&&<><button type="button" onClick={()=>startCall('voice')} style={btn} aria-label="Start voice call">☎ Voice</button><button type="button" onClick={()=>startCall('video')} style={btn} aria-label="Start video call">▣ Video</button><button onClick={()=>report('member',person.username)} style={btn}>Report</button><button onClick={()=>block(person)} style={btn}>Block</button></>}
-      {group&&<><button type="button" onClick={()=>startGroupCall('voice')} style={btn}>☎ Voice call</button><button type="button" onClick={()=>startGroupCall('video')} style={btn}>▣ Video call</button><button onClick={()=>setShowMembers(v=>!v)} style={btn}>Members</button><button onClick={()=>report('group')} style={btn}>Report</button></>}
+      {person&&<><button type="button" onClick={()=>startCall('voice')} disabled={callStarting||callPhase!=='idle'} aria-label="Start voice call" aria-busy={callStarting} style={{display:'inline-flex',alignItems:'center',justifyContent:'center',gap:7,minHeight:38,padding:'8px 13px',border:'1px solid #2dd4bf88',borderRadius:12,background:'linear-gradient(135deg,#0f766e,#115e59 58%,#134e4a)',color:'#ecfdf5',fontSize:11,fontWeight:850,letterSpacing:'.01em',cursor:callStarting?'wait':'pointer',boxShadow:'0 5px 16px #0f766e35',opacity:callStarting?0.65:1,transition:'transform .16s,filter .16s'}}><span aria-hidden="true" style={{fontSize:15}}>☎</span>{callStarting?'Starting…':'Voice call'}</button><button type="button" onClick={()=>startCall('video')} disabled={callStarting||callPhase!=='idle'} aria-label="Start video call" aria-busy={callStarting} style={{display:'inline-flex',alignItems:'center',justifyContent:'center',gap:7,minHeight:38,padding:'8px 13px',border:'1px solid #60a5fa88',borderRadius:12,background:'linear-gradient(135deg,#2563eb,#1d4ed8 58%,#1e40af)',color:'#eff6ff',fontSize:11,fontWeight:850,letterSpacing:'.01em',cursor:callStarting?'wait':'pointer',boxShadow:'0 5px 16px #2563eb35',opacity:callStarting?0.65:1,transition:'transform .16s,filter .16s'}}><span aria-hidden="true" style={{fontSize:15}}>▣</span>Video call</button><button onClick={()=>report('member',person.username)} style={btn}>Report</button><button onClick={()=>block(person)} style={btn}>Block</button></>}
+      {group&&<><button type="button" onClick={()=>startGroupCall('voice')} disabled={groupCallStarting||groupCallPhase!=='idle'} aria-busy={groupCallStarting} style={{display:'inline-flex',alignItems:'center',justifyContent:'center',gap:7,minHeight:38,padding:'8px 13px',border:'1px solid #2dd4bf88',borderRadius:12,background:'linear-gradient(135deg,#0f766e,#115e59 58%,#134e4a)',color:'#ecfdf5',fontSize:11,fontWeight:850,cursor:groupCallStarting?'wait':'pointer',boxShadow:'0 5px 16px #0f766e35',opacity:groupCallStarting?0.65:1}}><span aria-hidden="true" style={{fontSize:15}}>☎</span>{groupCallStarting?'Starting…':'Voice call'}</button><button type="button" onClick={()=>startGroupCall('video')} disabled={groupCallStarting||groupCallPhase!=='idle'} aria-busy={groupCallStarting} style={{display:'inline-flex',alignItems:'center',justifyContent:'center',gap:7,minHeight:38,padding:'8px 13px',border:'1px solid #60a5fa88',borderRadius:12,background:'linear-gradient(135deg,#2563eb,#1d4ed8 58%,#1e40af)',color:'#eff6ff',fontSize:11,fontWeight:850,cursor:groupCallStarting?'wait':'pointer',boxShadow:'0 5px 16px #2563eb35',opacity:groupCallStarting?0.65:1}}><span aria-hidden="true" style={{fontSize:15}}>▣</span>Video call</button><button onClick={()=>setShowMembers(v=>!v)} style={btn}>Members</button><button onClick={()=>report('group')} style={btn}>Report</button></>}
      </div>
      {group&&showMembers&&<div style={{padding:9,borderBottom:'1px solid #26394e',maxHeight:170,overflowY:'auto'}}>
       <div style={{display:'flex',gap:5,marginBottom:8}}><input value={inviteName} onChange={e=>setInviteName(e.target.value)} placeholder="Invite by @username" style={{...field,flex:1}}/><button onClick={invite} style={btn}>Invite</button></div>
