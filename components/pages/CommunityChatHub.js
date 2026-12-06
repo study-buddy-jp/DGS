@@ -21,6 +21,7 @@ export default function CommunityChatHub({onBack}) {
  const [groupCall,setGroupCall]=useState(null),[groupCallPhase,setGroupCallPhase]=useState('idle'),[groupCallError,setGroupCallError]=useState(''),[groupMuted,setGroupMuted]=useState(false),[groupCameraEnabled,setGroupCameraEnabled]=useState(false)
  const recorderRef=useRef(null),recordingStreamRef=useRef(null),recordedChunksRef=useRef([]),typingTimerRef=useRef(null),recordingTargetRef=useRef(null),notificationLoadingMoreRef=useRef(false)
  const livekitRoomRef=useRef(null),callSetupRef=useRef(''),localVideoRef=useRef(null),remoteVideoRef=useRef(null),groupRoomRef=useRef(null),groupRemoteMediaRef=useRef(null),ignoredGroupCallRef=useRef('')
+ const ringtoneContextRef=useRef(null),ringtoneTimerRef=useRef(null)
 
  const refreshPeople=useCallback(async(q='')=>{
   const [d,i]=await Promise.all([post('/community/chat/directory',{query:q}),post('/community/inbox',{})])
@@ -216,6 +217,39 @@ export default function CommunityChatHub({onBack}) {
  useEffect(()=>{if(!notificationsOpen&&!reportTarget&&!createOpen)return;const onKeyDown=event=>{if(event.key!=='Escape')return;if(reportTarget)setReportTarget(null);else if(createOpen)setCreateOpen(false);else setNotificationsOpen(false)};window.addEventListener('keydown',onKeyDown);return()=>window.removeEventListener('keydown',onKeyDown)},[notificationsOpen,reportTarget,createOpen])
  async function block(p){if(!window.confirm('Block @'+p.username+'? Neither of you will be able to message the other.'))return;const r=await post('/community/chat/block',{username:p.username});if(r?.ok===false)setError(r.error||'Could not block member.');else{setNotice('Member blocked.');setPerson(null);setMessages([]);refreshPeople()}}
 
+ function unlockCallAudio(){
+  try{
+   const AudioContextClass=window.AudioContext||window.webkitAudioContext
+   if(!AudioContextClass)return
+   if(!ringtoneContextRef.current)ringtoneContextRef.current=new AudioContextClass()
+   if(ringtoneContextRef.current.state==='suspended')ringtoneContextRef.current.resume().catch(()=>{})
+  }catch{}
+ }
+ function playRingtonePulse(){
+  const context=ringtoneContextRef.current
+  if(!context||context.state!=='running')return
+  const start=context.currentTime
+  ;[[0,880],[0.32,660]].forEach(([offset,frequency])=>{
+   const oscillator=context.createOscillator(),gain=context.createGain()
+   oscillator.type='sine';oscillator.frequency.value=frequency
+   gain.gain.setValueAtTime(0.0001,start+offset)
+   gain.gain.exponentialRampToValueAtTime(0.12,start+offset+0.025)
+   gain.gain.exponentialRampToValueAtTime(0.0001,start+offset+0.22)
+   oscillator.connect(gain);gain.connect(context.destination)
+   oscillator.start(start+offset);oscillator.stop(start+offset+0.24)
+  })
+ }
+ function stopRingtone(){
+  if(ringtoneTimerRef.current){window.clearInterval(ringtoneTimerRef.current);ringtoneTimerRef.current=null}
+ }
+ useEffect(()=>{
+  const incoming=callPhase==='incoming'||groupCallPhase==='incoming'
+  if(!incoming){stopRingtone();return}
+  playRingtonePulse()
+  if(!ringtoneTimerRef.current)ringtoneTimerRef.current=window.setInterval(playRingtonePulse,1800)
+  return stopRingtone
+ },[callPhase,groupCallPhase])
+ useEffect(()=>()=>{stopRingtone();ringtoneContextRef.current?.close?.().catch?.(()=>{})},[])
  async function cleanupCall(){livekitRoomRef.current?.disconnect();livekitRoomRef.current=null;setActiveCall(null);setCallPhase('idle');setCallError('');setCallMuted(false);setCallCameraEnabled(false);callSetupRef.current=''}
  async function connectGroupRoom(call,targetGroup){
   if(!call?.call_id||groupRoomRef.current)return
@@ -301,7 +335,7 @@ export default function CommunityChatHub({onBack}) {
  useEffect(()=>{const id=window.setInterval(async()=>{try{const result=await post('/community/calls/current',{});const call=result.call;if(!call){if(activeCall&&['ended','declined','missed','cancelled'].includes(activeCall.status))cleanupCall();return}if(call.status==='ringing'&&!call.is_caller&&!activeCall){setActiveCall(call);setCallPhase('incoming')}else if(activeCall?.id===call.id&&call.status!==activeCall.status){setActiveCall(call);if(call.status==='accepted'&&call.is_caller)setCallPhase('outgoing');if(['ended','declined','missed','cancelled'].includes(call.status)){setCallError(call.status==='missed'?'Missed call.':call.status==='declined'?'Call declined.':'Call ended.');cleanupCall()}}}catch{}},1800);return()=>window.clearInterval(id)},[activeCall?.id,activeCall?.status])
  useEffect(()=>{const id=window.setInterval(async()=>{try{const result=await post('/community/group-calls/incoming',{});const calls=result.calls||[];const incoming=calls.find(item=>item.call_id!==ignoredGroupCallRef.current);if(incoming&&!groupCall){setGroupCall(incoming);setGroupCallPhase('incoming')}else if(groupCall&&!calls.some(item=>item.call_id===groupCall.call_id)){groupRoomRef.current?.disconnect();groupRoomRef.current=null;setGroupCall(null);setGroupCallPhase('idle')}}catch{}},2200);return()=>window.clearInterval(id)},[groupCall?.call_id,groupCall?.status])
  const title=group?.name||person?.display_name||'Choose a conversation'
- return <main style={{height:'calc(100dvh - 66px - env(safe-area-inset-bottom))',minHeight:0,display:'flex',flexDirection:'column',background:'#08111f',color:'#e5edf8',overflow:'hidden'}}>
+ return <main onPointerDownCapture={unlockCallAudio} style={{height:'calc(100dvh - 66px - env(safe-area-inset-bottom))',minHeight:0,display:'flex',flexDirection:'column',background:'#08111f',color:'#e5edf8',overflow:'hidden'}}>
   <header style={{padding:12,display:'flex',alignItems:'center',gap:10,borderBottom:'1px solid #26394e',background:'#0b1929'}}>
    <button onClick={onBack} style={btn}>← AI Team</button><div style={{flex:1,minWidth:0}}><b style={{fontSize:15}}>DGS Community</b><div style={{fontSize:10,color:'#91a8c0'}}>People and AI specialists, together</div></div>
    <div style={{position:'relative'}}><button type="button" onClick={enablePush} title={pushEnabled?"Background alerts enabled":"Enable background message and call alerts"} aria-label="Enable background notifications" style={{...btn,fontSize:11}}>🔔</button><button type="button" onClick={()=>setNotificationsOpen(v=>!v)} aria-label="Notifications" aria-haspopup="dialog" aria-expanded={notificationsOpen} style={{...btn,position:'relative',fontSize:15}}>♢{unreadCount>0&&<span style={{position:'absolute',top:-6,right:-6,minWidth:17,height:17,borderRadius:20,background:'#dc2626',color:'#fff',fontSize:9,display:'grid',placeItems:'center',padding:'0 3px'}}>{unreadCount>99?'99+':unreadCount}</span>}</button>
